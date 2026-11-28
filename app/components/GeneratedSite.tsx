@@ -1,7 +1,9 @@
+import Script from "next/script";
 import { SiteData } from "@/lib/siteTypes";
 import { getPhotosForTrade, getPhotoForService } from "@/lib/stockPhotos";
 import LeadForm from "./LeadForm";
 import ServicesCarousel from "./ServicesCarousel";
+import ServicesDropdown from "./ServicesDropdown";
 
 export type Theme = {
   bg: string; text: string; muted: string; card: string; accent: string; accentText: string; heroOverlay: string; navBg: string;
@@ -45,7 +47,8 @@ const DEFAULT_SECTION_ORDER = [
   "process", "reviews", "area", "contact", "owner", "photos",
 ];
 
-export default function GeneratedSite({ data }: { data: SiteData }) {
+export default function GeneratedSite({ data, basePath }: { data: SiteData; basePath?: string }) {
+  const bp = basePath !== undefined ? basePath : `/site/${data.id}`;
   const theme = themes[data.template] || themes.classic;
   const photos = getPhotosForTrade(data.trade);
   const { copy } = data;
@@ -57,13 +60,13 @@ export default function GeneratedSite({ data }: { data: SiteData }) {
   // ── Stats: use AI-generated or build fallback ──
   const statsData = (() => {
     if (copy.stats && copy.stats.length > 0) return copy.stats;
+    // Only show real data — never fake defaults
     const fallback: { value: string; label: string }[] = [];
     const yearsMatch = (copy.trustLine || "").match(/(\d+)\+?\s*year/i);
-    fallback.push({ value: yearsMatch ? `${yearsMatch[1]}+` : "5+", label: "Years in Business" });
+    if (yearsMatch) fallback.push({ value: `${yearsMatch[1]}+`, label: "Years in Business" });
     const jobsMatch = (copy.about || "").match(/(\d[\d,]+)\+?\s*(job|project|home|customer|client)/i);
-    fallback.push({ value: jobsMatch ? `${jobsMatch[1].replace(/,/g, "")}+` : "200+", label: "Jobs Completed" });
-    fallback.push({ value: "5★", label: "Average Rating" });
-    fallback.push({ value: "100%", label: "Licensed & Insured" });
+    if (jobsMatch) fallback.push({ value: `${jobsMatch[1].replace(/,/g, "")}+`, label: "Jobs Completed" });
+    if (data.licenseNumber) fallback.push({ value: "✓", label: "Licensed" });
     return fallback;
   })();
 
@@ -203,7 +206,7 @@ export default function GeneratedSite({ data }: { data: SiteData }) {
                 description: detail?.description || "",
                 image: customImg || pexelsPhoto || stockFallback || "",
                 fallbackImage: customImg ? undefined : stockFallback,
-                href: `/site/${data.id}/services/${slug}`,
+                href: `${bp}/services/${slug}`,
               };
             })}
           />
@@ -350,6 +353,8 @@ export default function GeneratedSite({ data }: { data: SiteData }) {
               mutedColor={theme.muted}
               cardBg={theme.bg}
               borderColor={`${theme.text}14`}
+              googleAdsCustomerId={data.googleAdsCustomerId}
+              googleAdsConversionLabel={data.googleAdsConversionLabel}
             />
           </div>
         </div>
@@ -400,7 +405,7 @@ export default function GeneratedSite({ data }: { data: SiteData }) {
           {hasMore && (
             <div className="text-center mt-10">
               <a
-                href={`/site/${data.id}/work`}
+                href={`${bp}/work`}
                 className="inline-flex items-center gap-2 font-bold text-sm px-6 py-3 rounded-xl transition-opacity hover:opacity-80"
                 style={{ background: theme.accent, color: theme.accentText }}
               >
@@ -429,7 +434,22 @@ export default function GeneratedSite({ data }: { data: SiteData }) {
 
   // ── Render ─────────────────────────────────────────────────────────────────
 
+  const gtagId = data.googleAdsCustomerId ? `AW-${data.googleAdsCustomerId.replace(/-/g, "")}` : null;
+
   return (
+    <>
+      {/* Google Ads conversion tracking — only if Google Ads is connected */}
+      {gtagId && (
+        <>
+          <Script src={`https://www.googletagmanager.com/gtag/js?id=${gtagId}`} strategy="afterInteractive" />
+          <Script id="gtag-init" strategy="afterInteractive">{`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', '${gtagId}');
+          `}</Script>
+        </>
+      )}
     <div style={{ background: theme.bg, color: theme.text }} className="min-h-screen font-sans antialiased">
 
       {/* NAV */}
@@ -439,24 +459,17 @@ export default function GeneratedSite({ data }: { data: SiteData }) {
           <div className="hidden sm:flex items-center gap-8 text-sm font-medium" style={{ color: theme.muted }}>
             <a href="#about" className="hover:opacity-70 transition-opacity">About</a>
             {copy.serviceDetails && copy.serviceDetails.length > 0 && (
-              <details className="relative group">
-                <summary className="list-none cursor-pointer hover:opacity-70 transition-opacity flex items-center gap-1.5 select-none">
-                  We offer <span className="text-[10px] mt-0.5">▾</span>
-                </summary>
-                <div className="absolute left-1/2 -translate-x-1/2 top-full mt-3 w-72 rounded-xl overflow-hidden shadow-2xl z-40"
-                  style={{ background: theme.bg, border: `1px solid ${theme.text}14` }}>
-                  {copy.serviceDetails.map((s, i) => (
-                    <a key={i} href={`/site/${data.id}/services/${s.slug}`}
-                      className="block px-5 py-3 text-sm font-semibold hover:opacity-70 transition-opacity border-b last:border-b-0"
-                      style={{ color: theme.text, borderColor: `${theme.text}0d` }}>
-                      {toTitleCase(s.title)}
-                    </a>
-                  ))}
-                </div>
-              </details>
+              <ServicesDropdown
+                services={copy.serviceDetails}
+                basePath={bp}
+                color={theme.text}
+                muted={theme.muted}
+                bg={theme.bg}
+                border={`${theme.text}14`}
+              />
             )}
             {data.projectPhotos && data.projectPhotos.length > 0 && !hidden.has("photos") && (
-              <a href={`/site/${data.id}/work`} className="hover:opacity-70 transition-opacity">Our Work</a>
+              <a href={`${bp}/work`} className="hover:opacity-70 transition-opacity">Our Work</a>
             )}
             <a href="#contact" className="hover:opacity-70 transition-opacity">Contact</a>
           </div>
@@ -515,5 +528,6 @@ export default function GeneratedSite({ data }: { data: SiteData }) {
         </div>
       </footer>
     </div>
+    </>
   );
 }

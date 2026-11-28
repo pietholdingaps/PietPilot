@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
+import { headers } from "next/headers";
 import GeneratedSite from "@/app/components/GeneratedSite";
 import { GeneratedSiteCopy } from "@/lib/siteTypes";
 import { generateServiceDescription } from "@/lib/serviceDescriptions";
@@ -64,8 +65,8 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
   const services = parseServices(rawServices);
   const serviceList = services.length > 0 ? services : [`${trade || "Trade"} services`];
   const licLine = licenseNumber
-    ? `Fully licensed & insured — License #${licenseNumber}.`
-    : "Fully licensed & insured for your peace of mind.";
+    ? `Licensed — License #${licenseNumber}.`
+    : "";
   // Strip trailing "service/services" from trade so headline never says "Roofing Services services..."
   const tradeName = (trade || "Trusted local").replace(/\s*services?\s*$/i, "").trim() || "Trusted local";
   return {
@@ -77,7 +78,7 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
     allServices: serviceList,
     ctaText: "Get a Free Quote",
     trustLine: `Proudly serving ${area || "your area"}`,
-    responsePromise: "We respond within 24 hours — guaranteed.",
+    responsePromise: "Get in touch and we'll get back to you as soon as possible.",
     guaranteeLine: licLine,
     whyChooseUs: {
       title: `Why choose ${businessName || "us"}?`,
@@ -91,7 +92,7 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
       { title: "Reach out", description: "Call, message, or fill out our form and tell us what you need." },
       { title: "Free assessment", description: "We visit (or review your details) and give you a clear, honest quote." },
       { title: "We get to work", description: "Our team shows up on time and gets the job done right." },
-      { title: "Job done, guaranteed", description: `${businessName || "We"} stand${businessName ? "s" : ""} behind our work — guaranteed.` },
+      { title: "Job complete", description: `${businessName || "We"} keep${businessName ? "s" : ""} you informed throughout and walk you through the finished work.` },
     ],
     serviceDetails: serviceList.map((title) => ({
       title,
@@ -100,7 +101,7 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
       faqs: [
         { question: `How much does ${title.toLowerCase()} cost?`, answer: `Pricing depends on the scope of your project. Contact ${businessName || "us"} for a free quote.` },
         { question: "How soon can you start?", answer: "We aim to respond quickly — get in touch and we'll find a time that works for you." },
-        { question: "Do you offer a guarantee?", answer: licenseNumber ? `Yes — ${businessName || "we"} stand${businessName ? "s" : ""} behind our work and are fully licensed & insured (License #${licenseNumber}).` : `Yes — ${businessName || "we"} stand${businessName ? "s" : ""} behind our work and are fully licensed & insured.` },
+        { question: "Do you offer a guarantee?", answer: licenseNumber ? `We stand behind our work — ${businessName || "we"} ${businessName ? "is" : "are"} licensed (License #${licenseNumber}).` : `We stand behind the quality of our work. Get in touch to discuss your specific project.` },
       ],
     })),
   };
@@ -108,6 +109,8 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
 
 export default async function GeneratedSitePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const reqHeaders = await headers();
+  const isCustomDomain = reqHeaders.get("x-custom-domain") === "1";
 
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -161,7 +164,7 @@ export default async function GeneratedSitePage({ params }: { params: Promise<{ 
   const realStatsId: { value: string; label: string }[] = [];
   if (yearsValId) realStatsId.push({ value: yearsValId, label: "Years in Business" });
   if (jobsValId)  realStatsId.push({ value: jobsValId,  label: "Jobs Completed" });
-  if (submission.license_number) realStatsId.push({ value: "100%", label: "Licensed & Insured" });
+  if (submission.license_number) realStatsId.push({ value: "✓", label: "Licensed" });
   (copy as GeneratedSiteCopy).stats = realStatsId;
 
   // ── SERVICE DESCRIPTION OVERRIDE ─────────────────────────────────────────
@@ -226,7 +229,10 @@ export default async function GeneratedSitePage({ params }: { params: Promise<{ 
         sectionOrder: submission.section_order || undefined,
         trustpilotUrl: submission.trustpilot_url || "",
         googleReviewsUrl: submission.google_reviews_url || "",
+        googleAdsCustomerId: submission.google_ads_customer_id || undefined,
+        googleAdsConversionLabel: submission.google_ads_conversion_label || undefined,
       }}
+      basePath={isCustomDomain ? "" : undefined}
     />
     </>
   );

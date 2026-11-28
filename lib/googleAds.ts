@@ -1,7 +1,7 @@
 import { OAuth2Client } from "google-auth-library";
 
 const MCC_ID = (process.env.GOOGLE_ADS_MCC_ID || "4781206805").replace(/-/g, "");
-const BASE = "https://googleads.googleapis.com/v19";
+const BASE = "https://googleads.googleapis.com/v23";
 
 async function getAccessToken(): Promise<string> {
   const client = new OAuth2Client(
@@ -84,14 +84,13 @@ export async function createGoogleAdsCampaign(input: CampaignInput): Promise<Goo
   }], token);
   const budgetResourceName = budgetResult.results[0].resourceName as string;
 
-  // 2. Create campaign
-  const today = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+  // 2. Create campaign (Maximize Clicks = smart bidding, no manual bid needed)
   const campaignResult = await mutate(cid, "campaigns", [{
     create: {
-      name: input.campaignName,
+      name: `${input.campaignName} — ${Date.now()}`,
       advertisingChannelType: "SEARCH",
       status: "ENABLED",
-      manualCpc: { enhancedCpcEnabled: false },
+      targetSpend: {},
       campaignBudget: budgetResourceName,
       networkSettings: {
         targetGoogleSearch: true,
@@ -99,8 +98,7 @@ export async function createGoogleAdsCampaign(input: CampaignInput): Promise<Goo
         targetContentNetwork: false,
         targetPartnerSearchNetwork: false,
       },
-      startDate: today,
-      endDate: "20301231",
+      containsEuPoliticalAdvertising: "DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING",
     },
   }], token);
   const campaignResourceName = campaignResult.results[0].resourceName as string;
@@ -125,7 +123,6 @@ export async function createGoogleAdsCampaign(input: CampaignInput): Promise<Goo
       campaign: campaignResourceName,
       type: "SEARCH_STANDARD",
       status: "ENABLED",
-      cpcBidMicros: "1000000", // $1 default bid
     },
   }], token);
   const adGroupResourceName = adGroupResult.results[0].resourceName as string;
@@ -209,6 +206,42 @@ export async function getCampaignStats(customerId: string, googleCampaignId: str
   };
 }
 
+// Creates a "Contact form submission" conversion action and returns the conversion label
+export async function createConversionAction(customerId: string): Promise<string | null> {
+  try {
+    const token = await getAccessToken();
+    const cid = customerId.replace(/-/g, "");
+    const result = await mutate(cid, "conversionActions", [{
+      create: {
+        name: `PietPilot — Contact Form — ${Date.now()}`,
+        type: "WEBPAGE",
+        category: "CONTACT",
+        status: "ENABLED",
+        viewThroughLookbackWindowDays: 1,
+        clickThroughLookbackWindowDays: 30,
+        valueSettings: { alwaysUseDefaultValue: true, defaultValue: 0 },
+      },
+    }], token);
+    const resourceName = result.results?.[0]?.resourceName as string;
+    if (!resourceName) return null;
+    // Fetch the tag snippet to get the conversion label
+    const conversionActionId = resourceId(resourceName);
+    const fetchRes = await fetch(
+      `${BASE}/customers/${cid}/conversionActions/${conversionActionId}?fields=tag_snippets`,
+      { headers: { Authorization: `Bearer ${token}`, "developer-token": process.env.GOOGLE_ADS_DEVELOPER_TOKEN!, "login-customer-id": MCC_ID } }
+    );
+    if (!fetchRes.ok) return conversionActionId; // Fall back to ID as label
+    const fetchData = await fetchRes.json() as { tagSnippets?: { eventSnippet?: string }[] };
+    // Extract label from event snippet: gtag_event_snippet for WEBPAGE type
+    const snippet = fetchData.tagSnippets?.[0]?.eventSnippet || "";
+    const labelMatch = snippet.match(/'send_to':\s*'AW-\d+\/([^']+)'/);
+    return labelMatch ? labelMatch[1] : conversionActionId;
+  } catch (err) {
+    console.error("Could not create conversion action:", err);
+    return null;
+  }
+}
+
 export async function pauseResumeCampaign(customerId: string, googleCampaignId: string, pause: boolean): Promise<void> {
   const token = await getAccessToken();
   const cid = customerId.replace(/-/g, "");
@@ -239,6 +272,74 @@ export async function deleteCampaign(customerId: string, googleCampaignId: strin
   await mutate(cid, "campaigns", [{
     remove: `customers/${cid}/campaigns/${googleCampaignId}`,
   }], token);
+}
+
+// Get approval/review status for all ads in a customer account, keyed by googleCampaignId
+export async function getAdReviewStatus(customerId: string): Promise<Record<string, "approved" | "in_review" | "disapproved">> {
+  const token = await getAccessToken();
+  const cid = customerId.replace(/-/g, "");
+  const rows = await search(cid, `
+    SELECT
+      ad_group_ad.policy_summary.approval_status,
+      ad_group_ad.policy_summary.review_status,
+      campaign.id
+    FROM ad_group_ad
+    WHERE campaign.status != 'REMOVED'
+      AND ad_group_ad.status != 'REMOVED'
+  `, token);
+
+  // Per campaign: if any ad is disapproved → disapproved, if any is in review → in_review, else approved
+  const map: Record<string, "approved" | "in_review" | "disapproved"> = {};
+  for (const row of rows) {
+    const r = row as Record<string, Record<string, string>>;
+    const campaignId = r.campaign?.id;
+    if (!campaignId) continue;
+    const policySum = (r.adGroupAd as unknown as Record<string, Record<string, string>> | undefined)?.policySummary;
+    const approval = policySum?.approvalStatus;
+    const review = policySum?.reviewStatus;
+    const current = map[campaignId];
+    let next: "approved" | "in_review" | "disapproved";
+    if (approval === "DISAPPROVED") {
+      next = "disapproved";
+    } else if (review === "REVIEW_IN_PROGRESS" || approval === "UNKNOWN") {
+      next = "in_review";
+    } else {
+      next = "approved";
+    }
+    // Worst status wins
+    if (!current || next === "disapproved" || (next === "in_review" && current === "approved")) {
+      map[campaignId] = next;
+    }
+  }
+  return map;
+}
+
+// Send MCC manager link request to a customer account
+export async function sendMccInvite(customerId: string): Promise<void> {
+  const token = await getAccessToken();
+  const cid = customerId.replace(/-/g, "");
+  // customerClientLinks:mutate is called on the MCC's customer ID
+  // Uses singular "operation" field (not array) per Google Ads API v23
+  const url = `${BASE}/customers/${MCC_ID}/customerClientLinks:mutate`;
+  console.log("sendMccInvite — MCC_ID:", MCC_ID, "cid:", cid, "url:", url);
+  const res = await fetch(url, {
+    method: "POST",
+    headers: headers(token),
+    body: JSON.stringify({
+      operation: {
+        create: {
+          clientCustomer: `customers/${cid}`,
+        },
+      },
+    }),
+  });
+  const rawText = await res.text();
+  console.log("sendMccInvite — status:", res.status, "body:", rawText.slice(0, 500));
+  if (!res.ok) {
+    let parsed: unknown;
+    try { parsed = JSON.parse(rawText); } catch { parsed = rawText; }
+    throw new Error(typeof parsed === "object" ? JSON.stringify(parsed) : String(parsed));
+  }
 }
 
 // Check if developer token + credentials are configured

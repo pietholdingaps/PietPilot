@@ -10,6 +10,8 @@ export default function LeadForm({
   mutedColor,
   cardBg,
   borderColor,
+  googleAdsCustomerId,
+  googleAdsConversionLabel,
 }: {
   siteId: string;
   accent: string;
@@ -18,16 +20,21 @@ export default function LeadForm({
   mutedColor: string;
   cardBg: string;
   borderColor: string;
+  googleAdsCustomerId?: string;
+  googleAdsConversionLabel?: string;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [honeypot, setHoneypot] = useState("");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!name || !email || !message) return;
+    // Honeypot: if filled, silently discard (bot detected)
+    if (honeypot) { setStatus("sent"); return; }
     setStatus("sending");
     try {
       const res = await fetch("/api/lead", {
@@ -38,6 +45,15 @@ export default function LeadForm({
       if (!res.ok) throw new Error();
       setStatus("sent");
       setName(""); setEmail(""); setPhone(""); setMessage("");
+      // Fire Google Ads conversion event if tracking is configured
+      if (googleAdsCustomerId && googleAdsConversionLabel && typeof window !== "undefined") {
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (window as any).gtag?.("event", "conversion", {
+            send_to: `AW-${googleAdsCustomerId.replace(/-/g, "")}/${googleAdsConversionLabel}`,
+          });
+        } catch { /* ignore */ }
+      }
     } catch {
       setStatus("error");
     }
@@ -88,6 +104,16 @@ export default function LeadForm({
         placeholder="Phone number (optional)"
         className="w-full rounded-xl px-4 py-3 text-sm outline-none transition-colors"
         style={{ background: "transparent", border: `1px solid ${borderColor}`, color: textColor }}
+      />
+      {/* Honeypot field — hidden from humans, bots fill it */}
+      <input
+        type="text"
+        value={honeypot}
+        onChange={(e) => setHoneypot(e.target.value)}
+        style={{ display: "none" }}
+        tabIndex={-1}
+        autoComplete="off"
+        aria-hidden="true"
       />
       <textarea
         required

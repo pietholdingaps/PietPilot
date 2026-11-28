@@ -50,6 +50,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function SlugPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const slugBasePath = `/${slug}`;
   if (RESERVED.includes(slug)) notFound();
 
   const submission = await getSiteBySlug(slug);
@@ -57,6 +58,57 @@ export default async function SlugPage({ params }: { params: Promise<{ slug: str
 
   const rawCopy = (submission.generated_copy || {}) as GeneratedSiteCopy;
   const copy = stripDoubleLicense(rawCopy) as GeneratedSiteCopy;
+
+  // If services missing (AI generation never ran), parse from raw text
+  if (!copy.services || copy.services.length === 0) {
+    const raw = submission.services || "";
+    copy.services = raw.trim()
+      ? raw.split(/[\n,]+/).map((s: string) => s.replace(/^[\s\-\*\d\.]+/, "").trim()).filter((s: string) => s.length > 1)
+      : [];
+  }
+  // Build serviceDetails from services if missing (needed for nav dropdown)
+  if (!copy.serviceDetails || copy.serviceDetails.length === 0) {
+    copy.serviceDetails = copy.services.map((s: string) => ({
+      title: s,
+      slug: s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
+      description: "",
+    }));
+  }
+
+  // About text fallback — max 2 sentences to keep it clean
+  if (!copy.about) {
+    const rawAbout = submission.about || submission.experience || "";
+    if (rawAbout) {
+      const sentences = rawAbout.match(/[^.!?]+[.!?]+/g) || [];
+      copy.about = sentences.slice(0, 2).join(" ").trim() || rawAbout.slice(0, 200).trim();
+    } else {
+      copy.about = `${submission.business_name || "We"} are a trusted ${(submission.trade || "trade").toLowerCase()} company serving ${submission.area || "the local area"} with quality workmanship and honest pricing.`;
+    }
+  }
+  // Guarantee line fallback
+  if (!copy.guaranteeLine) {
+    copy.guaranteeLine = submission.license_number
+      ? `Licensed — License #${submission.license_number.replace(/^license\s*#?\s*/i, "").trim()}`
+      : "";
+  }
+
+  // Headline fallback if AI generation never ran
+  if (!copy.headline) {
+    const yrs = submission.years_in_business?.match(/\d+/)?.[0];
+    const trade = submission.trade || "Trade";
+    const area = submission.area || "";
+    copy.headline = yrs
+      ? `${yrs} Years of Trusted ${trade} Across ${area}`.trim()
+      : `Professional ${trade} Services${area ? ` in ${area}` : ""}`;
+  }
+
+  // Subheadline fallback — short and punchy, never dump raw about text
+  if (!copy.subheadline) {
+    const name = submission.business_name || "We";
+    const trade = (submission.trade || "trade services").toLowerCase();
+    const area = submission.area ? ` in ${submission.area}` : "";
+    copy.subheadline = `${name} delivers honest, high-quality ${trade}${area} — built on craftsmanship and trust.`;
+  }
 
   // Fix headline double-word bug
   if (typeof copy.headline === "string") {
@@ -81,7 +133,7 @@ export default async function SlugPage({ params }: { params: Promise<{ slug: str
   const realStats: { value: string; label: string }[] = [];
   if (yearsVal) realStats.push({ value: yearsVal, label: "Years in Business" });
   if (jobsVal)  realStats.push({ value: jobsVal,  label: "Jobs Completed" });
-  if (submission.license_number) realStats.push({ value: "100%", label: "Licensed & Insured" });
+  if (submission.license_number) realStats.push({ value: "✓", label: "Licensed" });
   copy.stats = realStats;
 
   const localBusinessSchema = buildLocalBusinessSchema({
@@ -128,7 +180,10 @@ export default async function SlugPage({ params }: { params: Promise<{ slug: str
           sectionOrder: submission.section_order || undefined,
           trustpilotUrl: submission.trustpilot_url || "",
           googleReviewsUrl: submission.google_reviews_url || "",
+          googleAdsCustomerId: submission.google_ads_customer_id || undefined,
+          googleAdsConversionLabel: submission.google_ads_conversion_label || undefined,
         }}
+        basePath={slugBasePath}
       />
     </>
   );

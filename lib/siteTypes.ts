@@ -48,4 +48,6 @@ export type SiteData = {
   sectionOrder?: string[];
   trustpilotUrl?: string;
   googleReviewsUrl?: string;
+  googleAdsCustomerId?: string;
+  googleAdsConversionLabel?: string;
 };
