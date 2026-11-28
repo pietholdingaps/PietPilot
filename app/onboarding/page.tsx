@@ -21,10 +21,10 @@ function localFallbackCopy(businessName: string, trade: string, area: string, li
     allServices: [...services, "Upgrades & replacements", "Routine servicing"],
     ctaText: "Get a Free Quote",
     trustLine: `Proudly serving ${area || "your area"}`,
-    responsePromise: "We respond within 24 hours — guaranteed.",
+    responsePromise: "Get in touch and we'll get back to you as soon as possible.",
     guaranteeLine: licenseNumber
-      ? `Fully licensed & insured for your peace of mind — License #${licenseNumber}.`
-      : "Fully licensed & insured for your peace of mind.",
+      ? `Licensed — License #${licenseNumber}.`
+      : "",
     whyChooseUs: {
       title: `Why choose ${businessName || "us"}?`,
       points: [
@@ -37,7 +37,7 @@ function localFallbackCopy(businessName: string, trade: string, area: string, li
       { title: "Reach out", description: "Call, message, or fill out our form and tell us what you need." },
       { title: "Free assessment", description: "We visit (or review your details) and give you a clear, honest quote." },
       { title: "We get to work", description: "Our team shows up on time and does the job right the first time." },
-      { title: "Job done, guaranteed", description: "We walk you through the finished work and stand behind it." },
+      { title: "Job complete", description: "We walk you through the finished work and make sure you're happy with everything." },
     ],
     serviceDetails: services.map((title) => ({
       title,
@@ -46,7 +46,7 @@ function localFallbackCopy(businessName: string, trade: string, area: string, li
       faqs: [
         { question: `How much does ${title.toLowerCase()} cost?`, answer: `Pricing depends on the size and scope of your project. Contact ${businessName || "us"} for a free, no-obligation quote.` },
         { question: "How soon can you start?", answer: `We aim to respond quickly and schedule the work as soon as possible — get in touch and we'll find a time that works for you.` },
-        { question: "Do you offer a guarantee?", answer: licenseNumber ? `Yes — ${businessName || "we"} stand behind our work and are fully licensed & insured (License #${licenseNumber}).` : `Yes — ${businessName || "we"} stand behind our work and are fully licensed & insured for your peace of mind.` },
+        { question: "Do you offer a guarantee?", answer: licenseNumber ? `Yes — ${businessName || "we"} stand behind our work and are licensed (License #${licenseNumber}).` : `We stand behind the quality of our work. Get in touch to discuss your specific project.` },
       ],
     })),
   };
@@ -150,7 +150,7 @@ function OnboardingInner() {
       for (const file of Array.from(files).slice(0, 6 - projectPhotos.length)) {
         const formData = new FormData();
         formData.append("file", file);
-        const res = await fetch("/api/upload-logo", { method: "POST", body: formData });
+        const res = await fetch("/api/upload-image", { method: "POST", body: formData });
         const json = await res.json();
         if (json.url) urls.push(json.url);
       }
@@ -275,8 +275,8 @@ function OnboardingInner() {
   if (accountDone && generatingPreview) {
     return (
       <div className="min-h-screen bg-[#0b1220] text-[#eef1f6] flex flex-col items-center justify-center px-6 text-center">
-        <a href="/" className="text-2xl font-extrabold tracking-tight mb-12">
-          Piet<span className="text-[#f59e0b]">Pilot</span>
+        <a href="/" className="mb-12">
+          <img src="/logo.png" alt="PietPilot" className="h-36" />
         </a>
         <div className="w-12 h-12 border-2 border-white/20 border-t-[#f59e0b] rounded-full animate-spin mb-8" />
         <h1 className="text-3xl md:text-4xl font-bold tracking-tight mb-3">Putting together your previews...</h1>
@@ -293,8 +293,8 @@ function OnboardingInner() {
       {/* logo */}
       <div className="border-b border-white/[0.06]">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center">
-          <a href="/" className="text-2xl font-extrabold tracking-tight">
-            Piet<span className="text-[#f59e0b]">Pilot</span>
+          <a href="/">
+            <img src="/logo.png" alt="PietPilot" className="h-36" />
           </a>
         </div>
       </div>
@@ -644,22 +644,51 @@ function OnboardingInner() {
                         </div>
                       )}
                     </div>
-                    <p className="text-[#f59e0b] text-xs font-semibold text-center mb-10">
+                    <p className="text-[#f59e0b] text-xs font-semibold text-center mb-8">
                       Remember — you can always edit this design or switch to another later. You're never locked in.
                     </p>
+
+                    {/* Review summary — confirm before publish */}
+                    <div className="rounded-2xl bg-white/[0.04] border border-white/[0.08] p-5 mb-6">
+                      <p className="text-xs font-semibold text-white/40 uppercase tracking-wider mb-4">Review your details before publishing</p>
+                      <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm">
+                        {[
+                          { label: "Business", value: data.businessName },
+                          { label: "Trade", value: data.trade },
+                          { label: "Area", value: data.area },
+                          { label: "Phone", value: data.phone },
+                          { label: "Hours", value: data.hours },
+                          { label: "Years in business", value: data.yearsInBusiness },
+                          { label: "Jobs completed", value: data.jobsCompleted },
+                          { label: "License #", value: data.license },
+                        ].filter(f => f.value).map(f => (
+                          <div key={f.label}>
+                            <span className="text-white/35">{f.label}: </span>
+                            <span className="text-white/80 font-medium">{f.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                      {servicesList.length > 0 && (
+                        <div className="mt-3 pt-3 border-t border-white/[0.06]">
+                          <span className="text-white/35 text-sm">Services: </span>
+                          <span className="text-white/80 text-sm">{servicesList.join(", ")}</span>
+                        </div>
+                      )}
+                      <p className="text-white/25 text-xs mt-3">Not right? Go back and update any answer before continuing.</p>
+                    </div>
 
                     <div className="flex items-center justify-center gap-4">
                       <button
                         onClick={() => setStep(questions.length)}
                         className="text-white/50 hover:text-white text-sm font-semibold transition-colors"
                       >
-                        ← Try a different design
+                        ← Go back &amp; edit
                       </button>
                       <button
                         onClick={() => confirmTemplate(t.id)}
                         className="inline-flex items-center justify-center gap-2 bg-[#f59e0b] hover:bg-[#fbbf24] text-[#0b1220] font-extrabold text-sm px-7 py-3.5 rounded-xl shadow-[0_8px_30px_-6px_rgba(245,158,11,0.45)] transition-all hover:scale-[1.03]"
                       >
-                        Use this design →
+                        Looks good — publish it →
                       </button>
                     </div>
                   </>
