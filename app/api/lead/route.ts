@@ -2,7 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import Anthropic from "@anthropic-ai/sdk";
-import twilio from "twilio";
+
+// Simple in-memory rate limiting: max 3 submissions per IP per 10 minutes
+// Works per-instance; for multi-instance use Supabase or Vercel KV
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_MAX = 3;
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const entry = rateLimitMap.get(ip);
+  if (!entry || now > entry.resetAt) {
+    rateLimitMap.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  if (entry.count >= RATE_LIMIT_MAX) return false;
+  entry.count++;
+  return true;
+}
+
+function sanitize(s: string): string {
+  return s.replace(/<[^>]*>/g, "").replace(/javascript:/gi, "").slice(0, 1000).trim();
+}
 
 export async function POST(req: NextRequest) {
   const supabase = createClient(
@@ -13,13 +34,23 @@ export async function POST(req: NextRequest) {
   const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! });
 
   try {
+    // Rate limiting by IP
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    }
+
     const { siteId, name, email, phone, message, contact } = await req.json();
 
     // Support both old (contact) and new (email + phone) formats
     const leadEmail = email || (contact?.includes("@") ? contact : null);
     const leadPhone = phone || (!contact?.includes("@") ? contact : null);
 
-    if (!siteId || !name || !message) {
+    // Sanitize inputs — strip HTML tags, truncate
+    const safeName = sanitize(String(name || ""));
+    const safeMessage = sanitize(String(message || ""));
+
+    if (!siteId || !safeName || !safeMessage) {
       return NextResponse.json({ error: "Missing fields" }, { status: 400 });
     }
     if (!leadEmail && !leadPhone) {
@@ -28,7 +59,7 @@ export async function POST(req: NextRequest) {
 
     const { data: submission } = await supabase
       .from("onboarding_submissions")
-      .select("business_name, email, owner_email, phone, trade, area, address, hours, generated_copy, notify_email, notify_sms")
+      .select("business_name, email, owner_email, phone, trade, area, address, hours, generated_copy, notify_email")
       .eq("id", siteId)
       .single();
 
@@ -45,11 +76,11 @@ export async function POST(req: NextRequest) {
     // ── 1. Save lead to database ──────────────────────────────────────────────
     await supabase.from("leads").insert({
       site_id: siteId,
-      name,
+      name: safeName,
       contact: leadEmail || leadPhone,
       email: leadEmail,
       phone: leadPhone,
-      message,
+      message: safeMessage,
     });
 
     // ── 2. Notify the tradesperson ────────────────────────────────────────────
@@ -72,22 +103,7 @@ export async function POST(req: NextRequest) {
       `,
     });
 
-    // ── 3. SMS til håndværkeren (hvis Twilio er sat op) ──────────────────────
-    const businessPhone = submission.notify_sms !== false ? submission.phone : null;
-    if (businessPhone && process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN) {
-      try {
-        const twilioClient = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
-        await twilioClient.messages.create({
-          from: process.env.TWILIO_PHONE_NUMBER!,
-          to: businessPhone,
-          body: `🔔 New lead from your website!\n\nName: ${name}\n${leadEmail ? `Email: ${leadEmail}\n` : ""}${leadPhone ? `Phone: ${leadPhone}\n` : ""}\nMessage: ${message.slice(0, 100)}${message.length > 100 ? "..." : ""}`,
-        });
-      } catch (smsErr) {
-        console.error("SMS notification failed:", smsErr);
-      }
-    }
-
-    // ── 4. Auto-reply to lead (if email provided) ─────────────────────────────
+    // ── 3. Auto-reply to lead (if email provided) ─────────────────────────────
     if (leadEmail) {
       let replyText = "";
       try {
@@ -96,7 +112,7 @@ export async function POST(req: NextRequest) {
           max_tokens: 300,
           messages: [{
             role: "user",
-            content: `Write a brief, warm auto-reply email from "${businessName}" to a customer named "${name}" who sent this message: "${message}".
+            content: `Write a brief, warm auto-reply email from "${businessName}" to a customer named "${safeName}" who sent this message: "${safeMessage}".
 
 Business info: ${businessName} serves ${area}. Hours: ${hours}.
 Tone reference: ${tone}
@@ -109,7 +125,12 @@ Rules:
 - Mention your hours if relevant
 - Sign off as "${businessName}"
 - NO subject line, NO "Dear", just the body text
-- Write in English`,
+- Write in English
+- Do NOT promise free inspections, free estimates, or any free services
+- Do NOT promise a specific response time ("within the hour", "within 24 hours", "same day")
+- Do NOT schedule an appointment or confirm a specific time
+- Do NOT mention pricing or discounts
+- If the customer mentioned a specific problem, acknowledge it briefly — but do not diagnose or prescribe a solution`,
           }],
         });
         replyText = (aiReply.content[0] as { text: string }).text.trim();

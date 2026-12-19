@@ -1,8 +1,9 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { createSupabaseClient } from "@/lib/supabase/client";
 
 type Lead = {
   id: string;
@@ -21,6 +22,7 @@ export default function LeadsPage() {
 
 function LeadsInner() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const siteId = searchParams.get("site");
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
@@ -28,7 +30,13 @@ function LeadsInner() {
   const [filter, setFilter] = useState<"all" | "new" | "contacted" | "done">("all");
 
   useEffect(() => {
-    if (!siteId) { setLoading(false); return; }
+    if (!siteId) {
+      void createSupabaseClient().auth.getUser().then((res: { data: { user: unknown } }) => {
+        if (!res.data.user) router.push("/login?next=/leads");
+        else router.push("/dashboard");
+      });
+      return;
+    }
     fetch(`/api/dashboard?site=${siteId}`)
       .then(r => r.json())
       .then(d => { setLeads(d.leads || []); setLoading(false); })
@@ -59,12 +67,12 @@ function LeadsInner() {
   );
 
   return (
-    <div className="min-h-screen bg-[#0b1220] text-[#eef1f6] px-6 py-12">
+    <div className="min-h-screen bg-[#0b1220] text-[#eef1f6] px-6 pt-4 pb-12">
       <div className="max-w-3xl mx-auto">
 
         {/* Header */}
         <div className="flex items-center justify-between mb-10">
-          <span className="text-2xl font-extrabold tracking-tight">Piet<span className="text-[#f59e0b]">Pilot</span></span>
+          <img src="/logo.png" alt="PietPilot" className="h-36" />
           <Link href={`/dashboard?site=${siteId}`} className="text-white/40 text-sm hover:text-white transition-colors">← Back to dashboard</Link>
         </div>
 

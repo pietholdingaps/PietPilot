@@ -42,8 +42,8 @@ function ContactInner() {
       <div className="w-full max-w-md">
         {status === "done" ? (
           <div className="text-center">
-            <a href={backUrl} className="text-2xl font-extrabold tracking-tight block mb-10">
-              Piet<span className="text-[#f59e0b]">Pilot</span>
+            <a href={backUrl} className="block mb-10">
+              <img src="/logo.png" alt="PietPilot" className="h-36 mx-auto" />
             </a>
             <div className="w-14 h-14 rounded-full bg-[#f59e0b]/15 border border-[#f59e0b]/30 flex items-center justify-center mx-auto mb-6">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -60,7 +60,7 @@ function ContactInner() {
           <>
             <div className="flex items-center justify-between mb-10">
               <a href={backUrl} className="text-white/30 text-sm hover:text-white transition-colors">← Back</a>
-              <a href={backUrl} className="text-2xl font-extrabold tracking-tight">Piet<span className="text-[#f59e0b]">Pilot</span></a>
+              <a href={backUrl}><img src="/logo.png" alt="PietPilot" className="h-36" /></a>
               <div className="w-12" />
             </div>
             <h1 className="text-2xl font-bold tracking-tight mb-2 text-center">Get in touch</h1>

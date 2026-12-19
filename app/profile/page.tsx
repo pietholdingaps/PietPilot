@@ -1,8 +1,9 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import { createSupabaseClient } from "@/lib/supabase/client";
 
 type SiteInfo = {
   id: string;
@@ -12,6 +13,15 @@ type SiteInfo = {
   email: string;
   phone: string;
   template: string;
+};
+
+type SubStatus = {
+  status: string | null;
+  isTrialing: boolean;
+  trialEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  planName?: string;
+  currentPeriodEnd?: string | null;
 };
 
 export default function ProfilePage() {
@@ -24,6 +34,7 @@ export default function ProfilePage() {
 
 function ProfileInner() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const siteId = searchParams.get("site");
   const [site, setSite] = useState<SiteInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,17 +50,31 @@ function ProfileInner() {
   // Billing
   const [portalLoading, setPortalLoading] = useState(false);
   const [portalError, setPortalError] = useState("");
+  const [subStatus, setSubStatus] = useState<SubStatus | null>(null);
 
   useEffect(() => {
-    if (!siteId) { setLoading(false); return; }
+    if (!siteId) {
+      void createSupabaseClient().auth.getUser().then((res: { data: { user: unknown } }) => {
+        if (!res.data.user) router.push("/login?next=/profile");
+        else router.push("/dashboard");
+      });
+      return;
+    }
     fetch(`/api/dashboard?site=${siteId}`)
       .then((r) => r.json())
       .then((d) => {
         setSite(d.site);
         setName(d.site?.account_name || "");
-        setEmail(d.site?.owner_email || d.site?.email || "");
+        const em = d.site?.owner_email || d.site?.email || "";
+        setEmail(em);
         setBusinessName(d.site?.business_name || "");
         setLoading(false);
+        if (em) {
+          fetch(`/api/subscription-status?email=${encodeURIComponent(em)}`)
+            .then(r => r.json())
+            .then(s => setSubStatus(s))
+            .catch(() => {});
+        }
       })
       .catch(() => setLoading(false));
   }, [siteId]);
@@ -100,14 +125,12 @@ function ProfileInner() {
   );
 
   return (
-    <div className="min-h-screen bg-[#0b1220] text-[#eef1f6] px-6 py-12">
+    <div className="min-h-screen bg-[#0b1220] text-[#eef1f6] px-6 pt-4 pb-12">
       <div className="max-w-2xl mx-auto">
 
         {/* Header */}
         <div className="flex items-center justify-between mb-10">
-          <span className="text-2xl font-extrabold tracking-tight">
-            Piet<span className="text-[#f59e0b]">Pilot</span>
-          </span>
+          <img src="/logo.png" alt="PietPilot" className="h-36" />
           <Link href={`/dashboard?site=${siteId}`} className="text-white/40 text-sm hover:text-white transition-colors">
             ← Back to dashboard
           </Link>
@@ -149,10 +172,32 @@ function ProfileInner() {
           <p className="text-xs font-bold text-white/30 uppercase tracking-widest mb-4">Subscription</p>
           <div className="flex items-center justify-between mb-5">
             <div>
-              <p className="font-extrabold text-lg tracking-tight">Starter</p>
-              <p className="text-white/40 text-sm">$149/mo · renews automatically</p>
+              <p className="font-extrabold text-lg tracking-tight">{subStatus?.planName || "PietPilot"}</p>
+              {subStatus?.isTrialing && subStatus.trialEnd ? (
+                <p className="text-white/40 text-sm">
+                  Free trial — ends {new Date(subStatus.trialEnd).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+                </p>
+              ) : subStatus?.cancelAtPeriodEnd && subStatus.currentPeriodEnd ? (
+                <p className="text-white/40 text-sm">
+                  Cancels {new Date(subStatus.currentPeriodEnd).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+                </p>
+              ) : subStatus?.currentPeriodEnd ? (
+                <p className="text-white/40 text-sm">
+                  Renews {new Date(subStatus.currentPeriodEnd).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+                </p>
+              ) : (
+                <p className="text-white/40 text-sm">Renews automatically</p>
+              )}
             </div>
-            <span className="text-xs font-bold px-3 py-1 rounded-full bg-green-500/10 text-green-400 border border-green-500/20">Active</span>
+            {subStatus?.isTrialing ? (
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">Free trial</span>
+            ) : subStatus?.cancelAtPeriodEnd ? (
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-red-500/10 text-red-400 border border-red-500/20">Canceling</span>
+            ) : subStatus?.status === "active" ? (
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-green-500/10 text-green-400 border border-green-500/20">Active</span>
+            ) : subStatus?.status ? (
+              <span className="text-xs font-bold px-3 py-1 rounded-full bg-white/5 text-white/40 border border-white/10 capitalize">{subStatus.status}</span>
+            ) : null}
           </div>
           {portalError && <p className="text-red-400 text-sm mb-3">{portalError}</p>}
           <button
@@ -168,7 +213,12 @@ function ProfileInner() {
         {/* Cancel */}
         <div className="rounded-2xl border border-red-500/10 bg-red-500/[0.02] p-6">
           <p className="text-xs font-bold text-red-400/50 uppercase tracking-widest mb-3">Cancel subscription</p>
-          <p className="text-white/40 text-sm mb-4">Canceling will stop your subscription at the end of the billing period. Your website will be taken offline.</p>
+          <p className="text-white/40 text-sm mb-3">If you cancel, your subscription stays active until the end of your current billing period. After that:</p>
+          <ul className="text-white/35 text-sm space-y-1.5 mb-4 list-none">
+            <li>• Your PietPilot website will be taken offline</li>
+            <li>• Your Google Ads account and campaign history stay in <em>your</em> Google account — you keep everything Google has learned</li>
+            <li>• Your leads history is no longer accessible through PietPilot</li>
+          </ul>
           <button onClick={openBillingPortal} disabled={portalLoading} className="text-sm font-semibold text-red-400/70 hover:text-red-400 transition-colors disabled:opacity-50">
             Cancel subscription →
           </button>

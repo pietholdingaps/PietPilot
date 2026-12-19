@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
+import { isSiteOffline } from "@/lib/siteStatus";
 import { Metadata } from "next";
 import GeneratedSite from "@/app/components/GeneratedSite";
 import { GeneratedSiteCopy } from "@/lib/siteTypes";
@@ -54,7 +55,7 @@ export default async function SlugPage({ params }: { params: Promise<{ slug: str
   if (RESERVED.includes(slug)) notFound();
 
   const submission = await getSiteBySlug(slug);
-  if (!submission) notFound();
+  if (!submission || isSiteOffline(submission)) notFound();
 
   const rawCopy = (submission.generated_copy || {}) as GeneratedSiteCopy;
   const copy = stripDoubleLicense(rawCopy) as GeneratedSiteCopy;

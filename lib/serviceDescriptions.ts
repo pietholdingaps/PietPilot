@@ -49,13 +49,13 @@ const templates: ServiceTemplate[] = [
   {
     keywords: ["gas", "gas fit", "gas line", "gas pip"],
     copy: (title, biz, area) =>
-      `Gas work demands precision and a licensed professional — and that's exactly what ${biz} brings to every ${title.toLowerCase()} job across ${area}. From new gas line installations and appliance connections to leak testing and compliance certificates, we do it safely, correctly, and to code. We won't cut corners where your family's safety is concerned.`,
+      `Gas work demands precision and care — and ${biz} approaches every ${title.toLowerCase()} job across ${area} with exactly that. From new gas line installations and appliance connections to leak testing and compliance work, we do it safely, correctly, and to code. We won't cut corners where your family's safety is concerned.`,
   },
   // Electrical
   {
     keywords: ["electric", "wiring", "switchboard", "panel", "circuit", "lighting", "outlet", "socket", "fuse"],
     copy: (title, biz, area) =>
-      `From safety inspections to full rewires, ${biz} delivers reliable ${title.toLowerCase()} for homes and businesses across ${area}. All work is completed to code, fully tested, and certified so you're always covered — whether it's a single power point or a complete switchboard upgrade. We explain exactly what we're doing and why, so there are no surprises.`,
+      `From safety inspections to full rewires, ${biz} delivers reliable ${title.toLowerCase()} for homes and businesses across ${area}. All work is completed to code and fully tested — whether it's a single outlet or a complete panel upgrade. We explain exactly what we're doing and why, so there are no surprises.`,
   },
   // Roofing
   {
@@ -127,37 +127,37 @@ const templates: ServiceTemplate[] = [
   {
     keywords: ["pool", "spa", "hot tub", "swimming", "pool deck", "pool fence", "pool clean", "pool equipment", "pool resurfac", "water feature"],
     copy: (title, biz, area) =>
-      `A professionally built pool or spa transforms how you use your outdoor space — and ${biz} builds them to perform beautifully for decades. We handle ${title.toLowerCase()} across ${area} with in-house crews who manage every step from design and permitting through construction, finishing, and final inspection. Our work is fully licensed and backed by a craftsmanship warranty.`,
+      `A professionally built pool or spa transforms how you use your outdoor space — and ${biz} builds them to perform beautifully for decades. We handle ${title.toLowerCase()} across ${area} with experienced crews who manage every step from design and permitting through construction, finishing, and final inspection. Get in touch to discuss your project and receive a detailed quote.`,
   },
   // Solar / energy
   {
     keywords: ["solar", "battery storage", "solar panel", "inverter", "solar clean", "energy audit", "roof-mounted", "ground-mounted", "ev charger"],
     copy: (title, biz, area) =>
-      `Going solar is one of the highest-return investments a homeowner can make — and ${biz} handles every aspect of ${title.toLowerCase()} across ${area} from design and permitting through installation and utility interconnection. Our licensed team manages the full process so you never have to chase paperwork or coordinate between multiple contractors. Every system is monitored for performance from day one.`,
+      `Going solar is one of the highest-return investments a homeowner can make — and ${biz} handles every aspect of ${title.toLowerCase()} across ${area} from design and permitting through installation and utility interconnection. Our team manages the full process so you never have to chase paperwork or coordinate between multiple contractors. Contact us to find out what a solar installation would mean for your energy bills.`,
   },
   // Pest control
   {
     keywords: ["pest", "termite", "rodent", "bed bug", "mosquito", "ant", "roach", "exterminator", "wildlife removal", "prevention plan"],
     copy: (title, biz, area) =>
-      `${biz} provides professional ${title.toLowerCase()} services for homes and businesses across ${area} — using family and pet safe products that target infestations at the source, not just the surface. Our licensed technicians identify the root cause of every pest problem and apply treatments specific to the species and conditions found at your property. With regular service plans available, we keep your home protected year-round.`,
+      `${biz} provides professional ${title.toLowerCase()} services for homes and businesses across ${area} — using family and pet safe products that target infestations at the source, not just the surface. Our technicians identify the root cause of every pest problem and apply treatments specific to the species and conditions found at your property. Contact us to discuss your situation and get a clear plan of action.`,
   },
   // Garage door
   {
     keywords: ["garage door", "spring replacement", "opener", "garage door repair", "garage door install", "panel replacement", "cable", "roller", "smart garage"],
     copy: (title, biz, area) =>
-      `A broken garage door disrupts your day immediately — and ${biz} provides fast, professional ${title.toLowerCase()} across ${area} with factory-trained technicians who arrive in fully stocked trucks. Most repairs are completed in a single visit because we carry the parts most commonly needed on every call. Our work is backed by a service warranty and performed by licensed, background-checked technicians.`,
+      `A broken garage door disrupts your day immediately — and ${biz} provides professional ${title.toLowerCase()} across ${area} with experienced technicians who arrive fully equipped. Most repairs are completed in a single visit because we carry the parts most commonly needed on every call. Contact us to describe your issue and we'll get you back on track as quickly as possible.`,
   },
   // Insulation / spray foam / air sealing
   {
     keywords: ["insulation", "spray foam", "blown-in", "crawl space", "attic insulation", "air sealing", "energy audit", "basement insulation", "weatherstripping"],
     copy: (title, biz, area) =>
-      `Proper insulation is the single most impactful upgrade you can make to a home's year-round comfort and energy bills — and ${biz} handles ${title.toLowerCase()} across ${area} with BPI-certified crews who diagnose your home's specific losses before recommending a solution. We use the right materials for each application rather than a one-size-fits-all approach, and every project is completed by our own team with no subcontracting.`,
+      `Proper insulation is the single most impactful upgrade you can make to a home's year-round comfort and energy bills — and ${biz} handles ${title.toLowerCase()} across ${area} with experienced crews who assess your home's specific needs before recommending a solution. We use the right materials for each application rather than a one-size-fits-all approach. Contact us to discuss your home and get a detailed assessment.`,
   },
   // Fencing
   {
     keywords: ["fence", "fencing", "chain link", "vinyl fence", "wood fence", "gate", "wrought iron", "pool fence", "farm fence", "ranch fence"],
     copy: (title, biz, area) =>
-      `A well-built fence adds security, privacy, and curb appeal to your property — and ${biz} installs ${title.toLowerCase()} across ${area} with properly set posts, correct material specifications, and all required permits handled on your behalf. Our crews build every fence to stand up to local weather conditions for decades, and we back our installations with a workmanship warranty.`,
+      `A well-built fence adds security, privacy, and curb appeal to your property — and ${biz} installs ${title.toLowerCase()} across ${area} with properly set posts, correct material specifications, and all required permits handled on your behalf. Our crews build every fence to stand up to local weather conditions for decades. Contact us to discuss your property and get a detailed quote.`,
   },
   // Drywall / plastering / skim coat / texture
   {
@@ -175,13 +175,13 @@ const templates: ServiceTemplate[] = [
   {
     keywords: ["handyman", "furniture assembly", "tv mounting", "door repair", "lock repair", "gutter cleaning", "deck repair", "drywall patch", "ceiling fan", "light fixture", "caulking"],
     copy: (title, biz, area) =>
-      `${biz} handles ${title.toLowerCase()} for homeowners across ${area} with experienced, background-checked technicians who arrive on time and fully equipped. We tackle small and medium repairs efficiently — often bundling multiple tasks into a single visit so you get more done in less time. Every job is done right the first time, backed by our workmanship guarantee.`,
+      `${biz} handles ${title.toLowerCase()} for homeowners across ${area} with experienced technicians who arrive on time and fully equipped. We tackle small and medium repairs efficiently — often bundling multiple tasks into a single visit so you get more done in less time. Get in touch to describe what you need and we'll schedule a time that works for you.`,
   },
   // General contractor / home additions / remodeling
   {
     keywords: ["home addition", "kitchen remodel", "bathroom remodel", "basement finish", "renovation", "remodel", "tenant improvement", "general contractor"],
     copy: (title, biz, area) =>
-      `${biz} manages ${title.toLowerCase()} for homeowners across ${area} with dedicated project managers who oversee every trade from start to finish, keeping your project on schedule and on budget. With years of local experience and a fully licensed, bonded crew, we handle permits, coordination, and daily communication so you never have to chase contractors. The result is a finished space that looks exactly as you envisioned.`,
+      `${biz} manages ${title.toLowerCase()} for homeowners across ${area} with dedicated project managers who oversee every trade from start to finish, keeping your project on schedule and on budget. With years of local experience, we handle permits, coordination, and daily communication so you never have to chase contractors. The result is a finished space that looks exactly as you envisioned.`,
   },
 ];
 
@@ -203,5 +203,5 @@ export function generateServiceDescription(
   }
   // Generic fallback — still specific to the service name, just not category-aware
   const tradeContext = trade ? ` ${trade.toLowerCase()}` : "";
-  return `${businessName || "We"} provides expert ${toTitle(serviceName)} services for homes and businesses across ${area || "your local area"}. Our${tradeContext} team brings the right skills, tools, and experience to every job — with honest pricing, clear communication, and a guarantee that the work is done right. Get in touch today for a free, no-obligation quote.`;
+  return `${businessName || "We"} provides professional ${toTitle(serviceName)} services for homes and businesses across ${area || "your local area"}. Our${tradeContext} team brings the right skills, tools, and attention to detail to every job — with honest pricing and clear communication throughout. Get in touch today to discuss your project and receive a detailed quote.`;
 }

@@ -152,6 +152,17 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // Trigger AI site generation server-side (fire-and-forget, non-blocking)
+    // This ensures generated_copy is always populated even if the browser-side call fails
+    if (inserted?.id) {
+      const origin = req.nextUrl.origin;
+      fetch(`${origin}/api/generate-site`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ siteId: inserted.id }),
+      }).catch(() => {});
+    }
+
     const slug = businessName ? generateSlug(businessName) : null;
     return NextResponse.json({ ok: true, id: inserted?.id || null, slug });
   } catch (err) {

@@ -1,0 +1,31 @@
+export function getPexelsQuery(serviceName: string): string {
+  const s = serviceName.toLowerCase();
+  if (/roof|roofing|gutter|fascia|soffit|shingle/.test(s)) return "roofer installing shingles rooftop worker";
+  if (/deck|terrace|patio|veranda|pergola/.test(s)) return "carpenter building wooden deck outdoor";
+  if (/floor|flooring|vinyl|laminate|hardwood|parquet|carpet|tiling/.test(s)) return "worker installing hardwood floor planks close up";
+  if (/kitchen|worktop|cabinet|cupboard/.test(s)) return "kitchen renovation cabinet installation worker";
+  if (/bathroom|shower|bath|wet room/.test(s)) return "bathroom renovation plumber tiles shower installation";
+  if (/fenc|gate|railing|balustrade/.test(s)) return "fence installer wood panel post construction";
+  if (/window|door|glazing|conservatory/.test(s)) return "window installer fitting double glazing residential";
+  if (/paint|decorat/.test(s)) return "painter decorator rolling paint wall interior";
+  if (/plaster|render|skim/.test(s)) return "plasterer skim coating wall smooth finish";
+  if (/landscap|garden|turf|lawn|grass|plant|hedge/.test(s)) return "landscaper gardener lawn work garden design";
+  if (/electr|wiring|fuse|circuit|breaker/.test(s)) return "electrician wiring circuit breaker electrical panel";
+  if (/plumb|pipe|drain|sewer|tap|faucet/.test(s)) return "plumber fixing pipe under sink wrench";
+  if (/boiler|radiator|heating|hot water/.test(s)) return "heating engineer installing boiler radiator home";
+  if (/hvac|air con|air conditioning|heat pump|ventilat/.test(s)) return "hvac technician installing air conditioning unit";
+  if (/extension|conversion|loft|build|renovati/.test(s)) return "builder construction house extension bricklayer";
+  if (/pool|swim|spa|hot tub/.test(s)) return "swimming pool contractor construction blue water";
+  if (/insulation|spray foam|blown.in|attic|air seal/.test(s)) return "insulation contractor spray foam attic home";
+  if (/pest|termite|rodent|bed bug|mosquito|exterminator/.test(s)) return "pest control technician spraying exterminator";
+  if (/garage/.test(s)) return "garage door installation technician modern home";
+  if (/drywall|gypsum|sheetrock/.test(s)) return "drywall installer hanging sheetrock smooth wall";
+  if (/solar|photovoltaic|pv panel/.test(s)) return "solar panel installer rooftop residential worker";
+  if (/stair|step|banister/.test(s)) return "carpenter installing staircase wooden stairs home";
+  if (/carpent|joineri|woodwork|cabinet mak|furniture/.test(s)) return "carpenter woodworking workshop crafting timber";
+  if (/drive|block pav|paving|pathway/.test(s)) return "driveway paving block stone worker laying";
+  if (/mason|concrete|brick|block/.test(s)) return "bricklayer mason concrete construction worker";
+  if (/pressure wash|power wash|clean/.test(s)) return "pressure washing house exterior driveway worker";
+  if (/ev charger|electric vehicle|charger/.test(s)) return "ev charger installation electrician home garage";
+  return `${serviceName} contractor installation work`;
+}

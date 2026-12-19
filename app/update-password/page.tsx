@@ -29,8 +29,8 @@ export default function UpdatePassword() {
 
   return (
     <div className="min-h-screen bg-[#0b1220] text-[#eef1f6] flex flex-col items-center justify-center px-6">
-      <a href="/" className="text-2xl font-extrabold tracking-tight mb-10">
-        Piet<span className="text-[#f59e0b]">Pilot</span>
+      <a href="/" className="mb-10">
+        <img src="/logo.png" alt="PietPilot" className="h-36" />
       </a>
 
       <div className="w-full max-w-sm">

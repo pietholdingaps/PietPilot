@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { OAuth2Client } from "google-auth-library";
+import { createClient } from "@supabase/supabase-js";
 
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
+  const stateParam = req.nextUrl.searchParams.get("state") || "admin";
+
   if (!code) {
     return new NextResponse("Missing code parameter", { status: 400 });
   }
@@ -26,9 +29,81 @@ export async function GET(req: NextRequest) {
     return new NextResponse(`Token exchange failed: ${msg}`, { status: 500 });
   }
 
+  // ── CUSTOMER FLOW ───────────────────────────────────────────────────────
+  // state = "customer:siteId" means a customer is connecting their Google Ads account
+  if (stateParam.startsWith("customer:")) {
+    const siteId = stateParam.replace("customer:", "");
+    const accessToken = tokens.access_token;
+
+    if (!accessToken) {
+      const redirectUrl = `/ads?site=${siteId}&error=no_token`;
+      return NextResponse.redirect(`https://pietpilot.com${redirectUrl}`);
+    }
+
+    // List all Google Ads accounts accessible to this user
+    let customerIds: string[] = [];
+    try {
+      const res = await fetch(
+        "https://googleads.googleapis.com/v23/customers:listAccessibleCustomers",
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            "developer-token": process.env.GOOGLE_ADS_DEVELOPER_TOKEN!,
+          },
+        }
+      );
+      const json = await res.json();
+      // Returns { resourceNames: ["customers/123456789", ...] }
+      const resourceNames: string[] = json.resourceNames || [];
+      customerIds = resourceNames.map((r: string) => r.replace("customers/", ""));
+    } catch {
+      const redirectUrl = `/ads?site=${siteId}&error=list_failed`;
+      return NextResponse.redirect(`https://pietpilot.com${redirectUrl}`);
+    }
+
+    // Filter out our own MCC so we don't accidentally save it as a customer ID
+    const OUR_MCC = (process.env.GOOGLE_ADS_MCC_ID || "4781206805").replace(/-/g, "");
+    const customerAccounts = customerIds.filter((id) => id.replace(/-/g, "") !== OUR_MCC);
+
+    if (customerAccounts.length === 0) {
+      // No Google Ads account found (or only our MCC) — redirect back with error
+      const redirectUrl = `/ads?site=${siteId}&error=no_account`;
+      return NextResponse.redirect(`https://pietpilot.com${redirectUrl}`);
+    }
+
+    // Use the first real customer account
+    const customerId = customerAccounts[0];
+
+    // Save customer ID to Supabase + send MCC invite
+    try {
+      const supabase = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!
+      );
+
+      await supabase
+        .from("onboarding_submissions")
+        .update({ google_ads_customer_id: customerId, google_ads_connected: true })
+        .eq("id", siteId);
+
+      // Send MCC invite using PietPilot's own credentials
+      const { sendMccInvite } = await import("@/lib/googleAds");
+      await sendMccInvite(customerId).catch(() => {
+        // Invite might fail if already invited — not fatal
+      });
+    } catch {
+      // Even if DB save fails, redirect to show partial success
+    }
+
+    // Redirect back to ads page with success
+    return NextResponse.redirect(
+      `https://pietpilot.com/ads?site=${siteId}&connected=true&customerId=${customerId}`
+    );
+  }
+
+  // ── ADMIN FLOW (original) ────────────────────────────────────────────────
   const refreshToken = tokens.refresh_token;
 
-  // Show the refresh token so Emil can copy it to Vercel env vars
   const html = `
     <!DOCTYPE html>
     <html>

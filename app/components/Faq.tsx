@@ -25,11 +25,15 @@ const items = [
   },
   {
     q: "Is Google Ads spend included in the $149/month?",
-    a: "No — and we want to be upfront about that. Your $149/month covers everything we do: building and hosting your website, managing your Google Ads campaigns, and your leads dashboard. The actual money you spend on Google Ads (what Google charges per click) is separate and paid directly to Google. You set your own daily budget — most tradespeople start with $10–30/day. You're always in control of what you spend.",
+    a: "No — and we want to be upfront about that. Your $149/month covers everything we do: building and hosting your website, managing your Google Ads campaigns, and your leads dashboard. The actual money you spend on Google Ads (what Google charges per click) is separate and paid directly to Google. You set your own daily budget — most tradespeople start with $30–50/day. You're always in control of what you spend.",
   },
   {
     q: "What web address will my site have?",
     a: "By default, your site gets a clean address like pietpilot.com/your-business-name — completely free and shareable. We strongly recommend also connecting your own domain (like www.jensensplumbing.com), as it looks far more professional to customers and builds trust. You can connect your existing domain or buy a new one for around $10–15/year. We'll walk you through the setup step by step — it takes about 5 minutes.",
+  },
+  {
+    q: "Is a custom domain included in the $149/month?",
+    a: "No — a domain is not included, but it's cheap and optional. Your site works perfectly at pietpilot.com/your-business-name for free. If you want your own domain (like www.yourcompany.com), you buy it separately from a registrar like Namecheap or GoDaddy for around $10–15/year. Once you have it, we show you exactly how to connect it in a few clicks — no technical knowledge needed.",
   },
 ];
 
@@ -56,7 +60,7 @@ export default function Faq() {
             style={{ gridTemplateRows: open === i ? "1fr" : "0fr" }}
           >
             <div className="overflow-hidden">
-              <p className="px-6 pb-5 text-white/50 text-sm leading-relaxed">{a}</p>
+              <p className="px-6 pb-5 text-white/70 text-sm leading-relaxed">{a}</p>
             </div>
           </div>
         </div>

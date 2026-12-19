@@ -1,5 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { pauseResumeCampaign, updateCampaignBudget, deleteCampaign as deleteGoogleCampaign } from "@/lib/googleAds";
+
+type CampaignRow = {
+  id: string;
+  paused?: boolean;
+  dailyBudget?: number;
+  googleCampaignId?: string;
+  googleAdGroupId?: string;
+  googleBudgetId?: string;
+  googleLinked?: boolean;
+  [key: string]: unknown;
+};
 
 export async function POST(req: NextRequest) {
   const supabase = createClient(
@@ -11,17 +23,38 @@ export async function POST(req: NextRequest) {
 
   const { data: current } = await supabase
     .from("onboarding_submissions")
-    .select("generated_ads")
+    .select("generated_ads, google_ads_customer_id")
     .eq("id", siteId)
     .single();
 
-  const data = current?.generated_ads as { campaigns?: { id: string; paused?: boolean; dailyBudget?: number }[] } | null;
-  let campaigns = data?.campaigns || [];
+  const data = current?.generated_ads as { campaigns?: CampaignRow[] } | null;
+  let campaigns: CampaignRow[] = data?.campaigns || [];
+  const customerId = current?.google_ads_customer_id as string | undefined;
 
   if (campaignId) {
+    const camp = campaigns.find(c => c.id === campaignId);
+
     if (deleteCampaign) {
+      // Delete from Google Ads if linked
+      if (camp?.googleCampaignId && customerId) {
+        await deleteGoogleCampaign(customerId, camp.googleCampaignId).catch(e =>
+          console.error("Google Ads delete error:", e)
+        );
+      }
       campaigns = campaigns.filter(c => c.id !== campaignId);
     } else {
+      // Pause/resume in Google Ads if linked
+      if (paused !== undefined && camp?.googleCampaignId && customerId) {
+        await pauseResumeCampaign(customerId, camp.googleCampaignId, paused).catch(e =>
+          console.error("Google Ads pause error:", e)
+        );
+      }
+      // Update budget in Google Ads if linked
+      if (dailyBudget !== undefined && camp?.googleBudgetId && customerId) {
+        await updateCampaignBudget(customerId, camp.googleBudgetId, dailyBudget).catch(e =>
+          console.error("Google Ads budget error:", e)
+        );
+      }
       campaigns = campaigns.map(c => c.id === campaignId ? {
         ...c,
         ...(paused !== undefined && { paused }),
@@ -30,8 +63,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Merge campaigns back into existing generated_ads — don't wipe other fields
+  const updatedAds = { ...(data || {}), campaigns };
   await supabase.from("onboarding_submissions").update({
-    generated_ads: { campaigns }
+    generated_ads: updatedAds
   }).eq("id", siteId);
 
   return NextResponse.json({ ok: true, campaigns });

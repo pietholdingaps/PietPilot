@@ -22,6 +22,7 @@ export async function POST(req: NextRequest) {
       },
       success_url: `${origin}/onboarding?account=done`,
       cancel_url: `${origin}/onboarding`,
+      allow_promotion_codes: true,
       metadata: { name, email },
     });
 

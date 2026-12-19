@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const {
-      siteId, businessName, phone, email, address, hours, logoUrl, template, licenseNumber, accountName, ownerEmail, notifyEmail, notifySms, googleAdsCustomerId, googleAdsConnected,
+      siteId, businessName, phone, email, address, hours, logoUrl, template, licenseNumber, accountName, ownerEmail, notifyEmail, googleAdsCustomerId, googleAdsConnected, setup_completed, custom_domain,
       headline, subheadline, ctaText, about, guaranteeLine, responsePromise, trustLine,
       services, serviceDescriptions, whyPoints, processSteps, stats,
       trustpilotUrl, googleReviewsUrl,
@@ -108,7 +108,6 @@ export async function POST(req: NextRequest) {
         ...(accountName !== undefined && { account_name: accountName }),
         ...(ownerEmail !== undefined && { owner_email: ownerEmail }),
         ...(notifyEmail !== undefined && { notify_email: notifyEmail }),
-        ...(notifySms !== undefined && { notify_sms: notifySms }),
         ...(googleAdsCustomerId !== undefined && { google_ads_customer_id: googleAdsCustomerId }),
         ...(googleAdsConnected !== undefined && { google_ads_connected: googleAdsConnected }),
         phone,
@@ -127,6 +126,8 @@ export async function POST(req: NextRequest) {
         custom_images: customImages || null,
         hidden_sections: hiddenSections || [],
         section_order: sectionOrder || null,
+        ...(custom_domain !== undefined && { custom_domain: custom_domain || null }),
+        ...(setup_completed !== undefined && { setup_completed }),
         ...(updatedCopy ? { generated_copy: updatedCopy } : {}),
       })
       .eq("id", siteId);
@@ -134,6 +135,26 @@ export async function POST(req: NextRequest) {
     if (updateError) {
       console.error("Dashboard edit error:", updateError);
       return NextResponse.json({ error: "Could not save changes" }, { status: 500 });
+    }
+
+    // Auto-add domain to Vercel project when customer saves a custom domain
+    if (custom_domain) {
+      const vercelToken = process.env.VERCEL_API_TOKEN;
+      const vercelProjectId = "prj_VfO7z76UtfpFzTsE5vxq1uaHI4ML";
+      if (vercelToken) {
+        try {
+          await fetch(`https://api.vercel.com/v9/projects/${vercelProjectId}/domains`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${vercelToken}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ name: custom_domain }),
+          });
+        } catch {
+          // Non-fatal — domain can be added manually if this fails
+        }
+      }
     }
 
     return NextResponse.json({ ok: true });

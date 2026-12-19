@@ -107,7 +107,8 @@ const BASE_URL = "https://pietpilot.com";
 
 // ── Title tag ──────────────────────────────────────────────────────────────
 export function buildTitle(businessName: string, trade: string, area: string): string {
-  const city = area.split(",")[0].trim();
+  const rawCity = area.split(",")[0].trim();
+  const city = rawCity.charAt(0).toUpperCase() + rawCity.slice(1);
   const tradeTitle = trade
     ? trade.charAt(0).toUpperCase() + trade.slice(1)
     : "Trade Services";

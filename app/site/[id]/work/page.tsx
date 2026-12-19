@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
+import { isSiteOffline } from "@/lib/siteStatus";
 import { themes } from "@/app/components/GeneratedSite";
 import LeadForm from "@/app/components/LeadForm";
 import WorkGallery from "@/app/components/WorkGallery";
@@ -20,7 +21,7 @@ export default async function WorkPage({ params }: { params: Promise<{ id: strin
     .eq("id", id)
     .single();
 
-  if (!submission) notFound();
+  if (!submission || isSiteOffline(submission)) notFound();
 
   const photos: string[] = submission.project_photos || [];
   const hiddenSections: string[] = submission.hidden_sections || [];

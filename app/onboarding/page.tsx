@@ -8,6 +8,37 @@ import { GeneratedSiteCopy } from "@/lib/siteTypes";
 
 const STEPS_TOTAL = 14;
 
+const TRADE_SUGGESTIONS: Record<string, string[]> = {
+  plumb: ["Drain unblocking", "Boiler service", "Leak repair", "Bathroom installation", "Emergency call-out", "Pipe replacement", "Water heater installation"],
+  hvac: ["AC installation", "Heating repair", "Duct cleaning", "Thermostat replacement", "Emergency call-out", "Annual maintenance", "Air quality testing"],
+  electr: ["Rewiring", "Fuse board upgrade", "EV charger installation", "Emergency call-out", "Lighting installation", "Solar panel wiring", "Safety inspection"],
+  roof: ["Roof replacement", "Roof repair", "Gutter cleaning", "Flat roof installation", "Emergency call-out", "Roof inspection", "Fascia & soffit"],
+  carpet: ["New carpet fitting", "Carpet cleaning", "Underlay installation", "Carpet removal", "Stair carpet fitting"],
+  floor: ["Hardwood installation", "Laminate fitting", "Tile installation", "Floor sanding & finishing", "Vinyl plank fitting"],
+  paint: ["Interior painting", "Exterior painting", "Wallpaper hanging", "Deck staining", "Fence painting", "Commercial painting"],
+  landscap: ["Lawn mowing", "Garden design", "Tree trimming", "Hedge cutting", "Patio installation", "Irrigation systems"],
+  fence: ["Wood fence installation", "Vinyl fence installation", "Gate installation", "Fence repair", "Chain link fencing"],
+  remodel: ["Kitchen remodel", "Bathroom remodel", "Basement finishing", "Room addition", "Flooring", "Cabinet installation"],
+  tile: ["Floor tiling", "Wall tiling", "Bathroom tiling", "Kitchen backsplash", "Grout cleaning & resealing"],
+  drywall: ["Drywall installation", "Drywall repair", "Plastering", "Ceiling repair", "Texture finishing"],
+  handyman: ["General repairs", "Furniture assembly", "Door & lock repair", "Painting touch-ups", "Fixture installation", "Gutter cleaning"],
+  pool: ["Pool installation", "Pool cleaning", "Pool repair", "Pump & filter service", "Pool resurfacing"],
+  solar: ["Solar panel installation", "Battery storage", "System maintenance", "Energy audit"],
+  insul: ["Attic insulation", "Wall insulation", "Crawl space insulation", "Spray foam insulation", "Vapor barrier"],
+  garage: ["Garage door installation", "Garage door repair", "Opener replacement", "Spring replacement", "Safety inspection"],
+  pest: ["General pest control", "Termite treatment", "Rodent control", "Mosquito treatment", "Ant control"],
+  masonry: ["Brick repair", "Pointing & repointing", "Retaining walls", "Chimney repair", "Concrete work"],
+  conc: ["Driveway installation", "Patio pouring", "Foundation repair", "Concrete resurfacing", "Stamped concrete"],
+};
+
+function getServiceSuggestions(trade: string): string[] {
+  const t = trade.toLowerCase();
+  for (const [key, suggestions] of Object.entries(TRADE_SUGGESTIONS)) {
+    if (t.includes(key)) return suggestions;
+  }
+  return ["Repairs & maintenance", "New installations", "Emergency call-out", "Free estimates", "Inspections"];
+}
+
 // Used only if /api/preview-copy fails outright (e.g. network error), so the
 // preview screen never gets stuck on "Writing your site's content..." forever.
 function localFallbackCopy(businessName: string, trade: string, area: string, licenseNumber?: string): GeneratedSiteCopy {
@@ -142,6 +173,7 @@ function OnboardingInner() {
   const [trustpilotUrl, setTrustpilotUrl] = useState("");
   const [googleReviewsUrl, setGoogleReviewsUrl] = useState("");
   const [domainInput, setDomainInput] = useState("");
+  const [validationWarning, setValidationWarning] = useState("");
 
   async function handlePhotosUpload(files: FileList) {
     setPhotosUploading(true);
@@ -173,6 +205,26 @@ function OnboardingInner() {
   }
 
   function next() {
+    setValidationWarning("");
+
+    // Soft validation for phone number
+    if (current?.key === "phone") {
+      const phone = (data.phone || "").trim();
+      if (phone && phone.replace(/\D/g, "").length < 7) {
+        setValidationWarning("That doesn't look like a valid phone number — double-check and try again, or leave it blank to skip.");
+        return;
+      }
+    }
+
+    // Soft validation for email
+    if (current?.key === "email") {
+      const email = (data.email || "").trim();
+      if (email && !email.includes("@")) {
+        setValidationWarning("That doesn't look like a valid email address — it should contain an @. Double-check or leave it blank to skip.");
+        return;
+      }
+    }
+
     // For the tags step, sync servicesList into data before advancing
     if (current?.type === "tags") {
       // Also add whatever is currently typed but not yet added
@@ -204,6 +256,7 @@ function OnboardingInner() {
   }
 
   function back() {
+    setValidationWarning("");
     if (step > 0) setStep(step - 1);
   }
 
@@ -437,6 +490,27 @@ function OnboardingInner() {
                     >+ Add</button>
                   </div>
                   <p className="text-white/25 text-xs mt-2">Press Enter to add each service</p>
+                  {/* Suggestions based on trade */}
+                  {(() => {
+                    const suggestions = getServiceSuggestions(data.trade || "");
+                    const unused = suggestions.filter((s) => !servicesList.map((x) => x.toLowerCase()).includes(s.toLowerCase()));
+                    if (unused.length === 0) return null;
+                    return (
+                      <div className="mt-4">
+                        <p className="text-white/25 text-xs mb-2">Common services for your trade — tap to add:</p>
+                        <div className="flex flex-wrap gap-2">
+                          {unused.slice(0, 6).map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              onClick={() => setServicesList((l) => [...l, s])}
+                              className="text-xs text-white/50 border border-white/10 hover:border-white/25 hover:text-white/80 px-3 py-1.5 rounded-full transition-all"
+                            >+ {s}</button>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
               {current.type === "file" && (
@@ -524,7 +598,11 @@ function OnboardingInner() {
                 </div>
               )}
 
-              <div className="flex items-center justify-between mt-10">
+              {validationWarning && (
+                <p className="mt-4 text-amber-400 text-sm">{validationWarning}</p>
+              )}
+
+              <div className="flex items-center justify-between mt-6">
                 <button
                   onClick={back}
                   disabled={step === 0}

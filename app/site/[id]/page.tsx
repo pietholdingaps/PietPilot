@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
+import { isSiteOffline } from "@/lib/siteStatus";
 import { Metadata } from "next";
 import { headers } from "next/headers";
 import GeneratedSite from "@/app/components/GeneratedSite";
@@ -123,7 +124,7 @@ export default async function GeneratedSitePage({ params }: { params: Promise<{ 
     .eq("id", id)
     .single();
 
-  if (!submission) notFound();
+  if (!submission || isSiteOffline(submission)) notFound();
 
   // Strip "License #" prefix from the raw DB value so we never get "License #License #TX-123"
   const licenseClean = (submission.license_number || "").replace(/^license\s*#?\s*/i, "").trim();

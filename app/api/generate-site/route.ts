@@ -2,59 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { generateServiceDescription } from "@/lib/serviceDescriptions";
+import { getPexelsQuery } from "@/lib/pexelsQuery";
 
 export const maxDuration = 60; // Allow up to 60s for AI generation + Pexels calls
-
-/** Maps a service name to a precise Pexels search query for the best photo result */
-function getPexelsQuery(serviceName: string): string {
-  const s = serviceName.toLowerCase();
-  // Roofing — checked first to avoid "tile roof" matching flooring
-  if (/roof|roofing|gutter|fascia|soffit|shingle/.test(s)) return "roofer on rooftop shingles installation";
-  // Decking / patio / terrace
-  if (/deck|terrace|patio|veranda|pergola/.test(s)) return "wooden deck garden patio outdoor";
-  // Flooring — tile/slate removed to avoid roofing ambiguity
-  if (/floor|flooring|vinyl|laminate|hardwood|parquet|carpet|tiling/.test(s)) return "hardwood floor installation wood planks";
-  // Kitchen
-  if (/kitchen|worktop|cabinet|cupboard/.test(s)) return "modern kitchen renovation white cabinets";
-  // Bathroom
-  if (/bathroom|shower|bath|wet room/.test(s)) return "modern bathroom renovation shower";
-  // Fencing
-  if (/fenc|gate|railing|balustrade/.test(s)) return "garden fence wood panel new fence";
-  // Windows / doors
-  if (/window|door|glazing|conservatory/.test(s)) return "window installation double glazing home";
-  // Painting / decorating
-  if (/paint|decorat|plaster|render/.test(s)) return "interior painting decorator wall paint";
-  // Landscaping
-  if (/landscap|garden|turf|lawn|grass|plant|hedge/.test(s)) return "landscaping garden design lawn";
-  // Electrical
-  if (/electr|wiring|fuse|solar|ev charger|smart/.test(s)) return "electrician wiring electrical panel home";
-  // Plumbing
-  if (/plumb|boiler|radiator|heating|pipe/.test(s)) return "plumber boiler installation heating home";
-  // HVAC / air con
-  if (/hvac|air con|heat pump|ventilat/.test(s)) return "hvac air conditioning unit installation";
-  // Extension / building
-  if (/extension|conversion|loft|build/.test(s)) return "house extension building construction";
-  // Pool / spa
-  if (/pool|swim|spa|hot tub/.test(s)) return "swimming pool backyard blue water";
-  // Pool leak detection
-  if (/leak detect/.test(s)) return "pool leak detection technician equipment";
-  // Insulation
-  if (/spray foam|blown.in|insulation|attic insul|basement insul|air seal/.test(s)) return "spray foam insulation contractor home";
-  // Pest control
-  if (/pest|termite|rodent|bed bug|mosquito|exterminator/.test(s)) return "pest control exterminator spraying home";
-  // Garage door
-  if (/garage door|spring replac|opener|panel replac|cable repair/.test(s)) return "garage door installation modern home";
-  // Drywall / plastering
-  if (/drywall|plaster|skim coat|popcorn ceil/.test(s)) return "drywall installation professional smooth wall";
-  // Solar
-  if (/solar|battery storage|ev charger|ground.mounted|roof.mounted/.test(s)) return "solar panel installation rooftop residential";
-  // Carpentry / joinery
-  if (/carpent|joineri|stair|shed/.test(s)) return "carpentry joinery wood work craftsman";
-  // Driveway / masonry
-  if (/drive|block pav|mason|concrete|paving|pathway/.test(s)) return "block paving driveway new stone path";
-  // Default: just use the service name
-  return serviceName;
-}
 
 function parseServicesInput(raw: string): string[] {
   if (!raw || raw.trim() === "—") return [];
@@ -145,6 +95,16 @@ NEVER use generic services like "Repairs & maintenance", "New installations", "I
 
 6. LOCAL SEO: Mention the area (${submission.area || "local area"}) naturally.
 
+7. NO INVENTED CLAIMS — CRITICAL: Never write any of the following unless the owner explicitly mentioned it:
+   - "guaranteed" or any guarantee ("satisfaction guaranteed", "quality guaranteed", etc.)
+   - "free" anything ("free estimate", "free inspection", "free quote") — only if owner mentioned it
+   - Response time promises ("within 24 hours", "same day", "emergency response")
+   - "insured" or "fully insured" — do NOT write this unless the owner explicitly said they are insured
+   - Ratings or reviews ("5-star", "top-rated", "highest rated")
+   - Certifications or awards the owner did not mention
+   - "24/7" availability unless owner confirmed it
+   If information is missing, use neutral professional language instead.
+
 Here is the business information:
 
 Business name: ${submission.business_name || "—"}
@@ -165,11 +125,11 @@ Respond with ONLY valid JSON (no markdown, no code fences) in exactly this shape
   "allServices": ["identical to services"],
   "ctaText": "short CTA button text",
   "trustLine": "credibility line leading with their exact years of experience",
-  "responsePromise": "short reassuring contact line — no specific time promises like '1 hour' or '24 hours'",
-  "guaranteeLine": "Fully licensed & insured — License #${licenseClean || "XXXXX"}",
-  "whyChooseUs": { "title": "Why choose [Business Name]?", "points": ["3 punchy points from what the owner wrote"] },
+  "responsePromise": "short reassuring contact line — no specific time promises like '1 hour' or '24 hours', no promises of free services",
+  "guaranteeLine": "${licenseClean ? `Licensed — License #${licenseClean}` : ""}",
+  "whyChooseUs": { "title": "Why choose [Business Name]?", "points": ["3 punchy points from what the owner wrote — only things they actually mentioned, no invented guarantees or free offers"] },
   "process": [{ "title": "2-4 word step", "description": "one sentence" }, { "title": "...", "description": "..." }, { "title": "...", "description": "..." }, { "title": "...", "description": "..." }],
-  "stats": [{ "value": "${extractedYears || "5+"}", "label": "Years in Business" }, { "value": "${extractedJobs || "200+"}", "label": "Jobs Completed" }, { "value": "5★", "label": "Average Rating" }, { "value": "100%", "label": "Licensed & Insured" }]
+  "stats": [${extractedYears ? `{ "value": "${extractedYears}", "label": "Years in Business" }` : ""}${extractedYears && extractedJobs ? ", " : ""}${extractedJobs ? `{ "value": "${extractedJobs}", "label": "Jobs Completed" }` : ""}]
 }`;
 
     // Validation function — detects failed/generic generations
@@ -235,7 +195,7 @@ Respond with ONLY valid JSON (no markdown, no code fences) in exactly this shape
     const realStats: { value: string; label: string }[] = [];
     if (extractedYears) realStats.push({ value: extractedYears, label: "Years in Business" });
     if (extractedJobs)  realStats.push({ value: extractedJobs,  label: "Jobs Completed" });
-    if (licenseClean) realStats.push({ value: "100%", label: "Licensed & Insured" });
+    if (licenseClean) realStats.push({ value: "✓", label: "Licensed" });
     copy.stats = realStats;
 
     // Strip double "License #" from ALL string values in the copy (recursively)
@@ -278,8 +238,8 @@ Respond with ONLY valid JSON (no markdown, no code fences) in exactly this shape
       const biz = submission.business_name || "We";
       const areaStr = submission.area || "the local area";
       const licLine = licenseClean
-        ? `Yes — ${biz} ${biz !== "We" ? "is" : "are"} fully licensed & insured (License #${licenseClean}).`
-        : `Yes — ${biz} ${biz !== "We" ? "is" : "are"} fully licensed & insured for your peace of mind.`;
+        ? `We stand behind our work — ${biz} ${biz !== "We" ? "is" : "are"} licensed (License #${licenseClean}).`
+        : `Please get in touch directly — we'll be happy to provide our licensing and insurance details.`;
 
       const seenDescriptions = new Set<string>();
       copy.serviceDetails = parsedServices.map((serviceName) => {

@@ -65,7 +65,6 @@ export async function GET(req: NextRequest) {
       vercel: 20,
       supabase: 25,
       resend: 20,
-      twilio: 15,
       anthropic: 30, // estimated AI cost
       stripe: parseFloat((mrr * 0.029 + activeCount * 0.3).toFixed(2)), // 2.9% + $0.30/sub
     };

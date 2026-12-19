@@ -5,3 +5,6 @@ node_modules/
 out/
 .mcp.json
 *.tsbuildinfo
+
+.vercel
+.env*

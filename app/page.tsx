@@ -19,8 +19,8 @@ export default function Home() {
       {/* ── NAV ── */}
       <nav className="fixed top-0 left-0 right-0 z-50 border-b border-white/[0.06] backdrop-blur-xl bg-[#0b1220]/80">
         <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-          <a href="#" className="text-2xl font-extrabold tracking-tight">
-            Piet<span className="text-[#f59e0b]">Pilot</span>
+          <a href="#">
+            <img src="/logo.png" alt="PietPilot" className="h-36" />
           </a>
           <div className="hidden sm:flex items-center gap-8">
             <a href="#pricing" className="text-white/55 hover:text-white text-sm font-medium transition-colors">Pricing</a>
@@ -45,7 +45,7 @@ export default function Home() {
           <div>
             <div className="inline-flex items-center gap-2.5 bg-white/[0.05] border border-white/10 text-white/55 text-xs font-medium px-4 py-2 rounded-full mb-8">
               <span className="w-2 h-2 rounded-full bg-[#f59e0b]" />
-              For Tradesmen
+              For Tradespeople
             </div>
             <h1 className="text-4xl md:text-5xl font-extrabold leading-[1.12] tracking-tight mb-6">
               Customers are searching for you
@@ -285,7 +285,7 @@ export default function Home() {
             {[
               { week: "Day 1–3", title: "You're live", desc: "Your website is up, SEO is in place, and Google Ads are ready to go." },
               { week: "Week 1–2", title: "First clicks", desc: "Your ads start showing to locals searching for your service. Traffic begins." },
-              { week: "Week 2–4", title: "First enquiries", desc: "Leads start coming in. You'll hear from your first potential customers." },
+              { week: "Week 2–4", title: "Ads learning", desc: "Google's algorithm learns which searches and audiences perform best for your trade and area." },
               { week: "Month 2–3", title: "Steady flow", desc: "Ads optimise, SEO kicks in, and enquiries become more consistent." },
             ].map(({ week, title, desc }, i) => (
               <ScrollReveal key={week} delay={i * 80}>
@@ -310,7 +310,7 @@ export default function Home() {
                   What we can tell you is this: the more you invest in Google Ads, the more people see you. But ads are not a tap you turn on and immediately get 20 calls. The first few weeks are about getting in front of the right people — and that takes a little time to build.
                 </p>
                 <p className="text-white/55 text-sm leading-relaxed">
-                  Most of our customers start seeing their first enquiries within the first 2–4 weeks. From there, results improve as the ads learn what works.
+                  What typically happens: the first few weeks are about getting your ads in front of the right people. Results vary — some customers see enquiries in the first week, others take longer depending on their trade and area.
                 </p>
                 <div className="mt-2 pt-4 border-t border-white/[0.08]">
                   <p className="text-white/30 text-xs">
@@ -345,7 +345,8 @@ export default function Home() {
                 <span className="text-white/40 text-base mb-1.5">/month after trial</span>
               </div>
               <p className="text-white/50 text-sm mb-2">Card required to start your trial — you won't be charged for 14 days. No contracts. Cancel anytime.</p>
-              <p className="text-white/30 text-xs mb-8">⚠️ Google Ads spend is <strong className="text-white/50">not included</strong> — you pay Google directly for your ad budget (typically $10–50/day). We handle the setup and management.</p>
+              <p className="text-white/30 text-xs mb-2">⚠️ Google Ads spend is <strong className="text-white/50">not included</strong> — you pay Google directly for your ad budget (typically $30–50/day). We handle the setup and management.</p>
+              <p className="text-white/30 text-xs mb-8">🌐 Custom domain is <strong className="text-white/50">not included</strong> — you can buy one for ~$12/year from Namecheap or GoDaddy. We walk you through the setup.</p>
               <ul className="text-left max-w-xs mx-auto space-y-3 mb-9">
                 {[
                   "A professional website built & hosted for you",
@@ -390,10 +391,13 @@ export default function Home() {
       </section>
 
       <footer className="py-8 px-6 border-t border-white/[0.06] text-center">
-        <span className="text-base font-bold text-white/70">
-          Piet<span className="text-[#f59e0b]">Pilot</span>
-        </span>
+        <img src="/logo.png" alt="PietPilot" className="h-7 mx-auto opacity-70" />
         <p className="text-white/30 text-xs mt-2">© 2026 PietPilot · pietpilot.com</p>
+        <div className="flex items-center justify-center gap-4 mt-2">
+          <a href="/privacy" className="text-white/25 text-xs hover:text-white/50 transition-colors">Privacy Policy</a>
+          <span className="text-white/15 text-xs">·</span>
+          <a href="/terms" className="text-white/25 text-xs hover:text-white/50 transition-colors">Terms of Service</a>
+        </div>
       </footer>
     </div>
   );

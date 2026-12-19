@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
+import { isSiteOffline } from "@/lib/siteStatus";
 import { Metadata } from "next";
 import { themes } from "@/app/components/GeneratedSite";
 import { getPhotoForService } from "@/lib/stockPhotos";
@@ -8,6 +9,7 @@ import LeadForm from "@/app/components/LeadForm";
 import { generateServiceDescription } from "@/lib/serviceDescriptions";
 import Anthropic from "@anthropic-ai/sdk";
 import { buildServicePageMetadata, buildServiceSchema, buildFaqSchema } from "@/lib/seo";
+import ServicesDropdown from "@/app/components/ServicesDropdown";
 
 const TITLE_LOWER = new Set(["and","or","of","in","the","a","an","to","for","at","by","with","from","on","as","but","nor","so","yet"]);
 function toTitleCase(s: string) {
@@ -116,7 +118,7 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
   const services = serviceList.length > 0 ? serviceList : [`${trade || "Trade"} services`];
   const licLine = licenseNumber
     ? `Fully licensed & insured — License #${licenseNumber}.`
-    : "Fully licensed & insured for your peace of mind.";
+    : "";
   const tradeName = (trade || "Trusted local").replace(/\s*services?\s*$/i, "").trim() || "Trusted local";
   return {
     headline: `${tradeName} services you can count on`,
@@ -127,7 +129,7 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
     allServices: services,
     ctaText: "Get a Free Quote",
     trustLine: `Proudly serving ${area || "your area"}`,
-    responsePromise: "We respond within 24 hours — guaranteed.",
+    responsePromise: "Get in touch and we'll get back to you as soon as possible.",
     guaranteeLine: licLine,
     whyChooseUs: {
       title: `Why choose ${businessName || "us"}?`,
@@ -141,7 +143,7 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
       { title: "Reach out", description: "Call, message, or fill out our form and tell us what you need." },
       { title: "Free assessment", description: "We visit and give you a clear, honest quote." },
       { title: "We get to work", description: "Our team shows up on time and gets the job done right." },
-      { title: "Job done, guaranteed", description: `${businessName || "We"} stand${businessName ? "s" : ""} behind our work — guaranteed.` },
+      { title: "Job complete", description: `${businessName || "We"} keep${businessName ? "s" : ""} you informed throughout and walk you through the finished work.` },
     ],
     serviceDetails: services.map((title) => ({
       title,
@@ -150,7 +152,7 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
       faqs: [
         { question: `How much does ${title.toLowerCase()} cost?`, answer: `Pricing depends on the scope of your project. Contact ${businessName || "us"} for a free, no-obligation quote.` },
         { question: "How soon can you start?", answer: "We aim to respond quickly — get in touch and we'll find a time that works for you." },
-        { question: "Do you offer a guarantee?", answer: licenseNumber ? `Yes — ${businessName || "we"} stand${businessName ? "s" : ""} behind our work and are fully licensed & insured (License #${licenseNumber}).` : `Yes — we stand behind our work and are fully licensed & insured.` },
+        { question: "Do you offer a guarantee?", answer: licenseNumber ? `Yes — ${businessName || "we"} stand${businessName ? "s" : ""} behind our work and are fully licensed & insured (License #${licenseNumber}).` : `We stand behind the quality of our work. Get in touch to discuss your specific project.` },
       ],
     })),
   };
@@ -174,7 +176,7 @@ export default async function ServiceDetailPage({
     .eq("id", id)
     .single();
 
-  if (!submission) notFound();
+  if (!submission || isSiteOffline(submission)) notFound();
 
   const licenseClean = (submission.license_number || "").replace(/^license\s*#?\s*/i, "").trim();
 
@@ -211,7 +213,7 @@ export default async function ServiceDetailPage({
   }
 
   const theme = themes[submission.template as string] || themes.classic;
-  const image = getPhotoForService(service.title, submission.trade || "", serviceIndex);
+  const image = (service as { photo?: string }).photo || getPhotoForService(service.title, submission.trade || "", serviceIndex);
 
   const businessName = submission.business_name || "Your Business";
   const phone = submission.phone || "";
@@ -236,27 +238,14 @@ export default async function ServiceDetailPage({
           <a href={`/site/${id}`} className="text-lg font-extrabold tracking-tight">{businessName}</a>
           <div className="hidden sm:flex items-center gap-8 text-sm font-medium" style={{ color: theme.muted }}>
             <a href={`/site/${id}#about`} className="hover:opacity-70 transition-opacity">About</a>
-            <details className="relative group">
-              <summary className="list-none cursor-pointer hover:opacity-70 transition-opacity flex items-center gap-1.5 select-none">
-                We offer
-                <span className="text-[10px] mt-0.5">▾</span>
-              </summary>
-              <div
-                className="absolute top-full left-0 mt-2 rounded-xl shadow-xl border py-2 min-w-[180px] z-50"
-                style={{ background: theme.bg, borderColor: `${theme.text}12` }}
-              >
-                {(copy.serviceDetails || []).map((s) => (
-                  <a
-                    key={s.slug}
-                    href={`/site/${id}/services/${s.slug}`}
-                    className="block px-4 py-2.5 text-sm hover:opacity-70 transition-opacity"
-                    style={{ color: theme.text }}
-                  >
-                    {toTitleCase(s.title)}
-                  </a>
-                ))}
-              </div>
-            </details>
+            <ServicesDropdown
+              services={copy.serviceDetails || []}
+              basePath={`/site/${id}`}
+              color={theme.text}
+              muted={theme.muted}
+              bg={theme.bg}
+              border={`${theme.text}12`}
+            />
             {submission.project_photos && submission.project_photos.length > 0 && (
               <a href={`/site/${id}/work`} className="hover:opacity-70 transition-opacity">Our Work</a>
             )}

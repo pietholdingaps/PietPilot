@@ -27,10 +27,10 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
   allServices: ALL_SERVICES_FALLBACK,
   ctaText: "Get a Free Quote",
   trustLine: `Proudly serving ${area || "your area"}`,
-  responsePromise: "We respond within 24 hours — guaranteed.",
+  responsePromise: "Get in touch and we'll get back to you as soon as possible.",
   guaranteeLine: licenseNumber
-    ? `Fully licensed & insured for your peace of mind — License #${licenseNumber}.`
-    : "Fully licensed & insured for your peace of mind.",
+    ? `Licensed — License #${licenseNumber}.`
+    : "",
   whyChooseUs: {
     title: `Why choose ${businessName || "us"}?`,
     points: [
@@ -43,7 +43,7 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
     { title: "Reach out", description: "Call, message, or fill out our form and tell us what you need." },
     { title: "Free assessment", description: "We visit (or review your details) and give you a clear, honest quote." },
     { title: "We get to work", description: "Our team shows up on time and does the job right the first time." },
-    { title: "Job done, guaranteed", description: "We walk you through the finished work and stand behind it." },
+    { title: "Job complete", description: "We walk you through the finished work and make sure you're happy with everything." },
   ],
   serviceDetails: [
     "Repairs & maintenance", "New installations", "Inspections", "Emergency call-outs", "Free estimates", "Maintenance plans",
@@ -54,7 +54,7 @@ const fallbackCopy = (businessName: string, trade: string, area: string, license
     faqs: [
       { question: `How much does ${title.toLowerCase()} cost?`, answer: `Pricing depends on the size and scope of your project. Contact ${businessName || "us"} for a free, no-obligation quote.` },
       { question: "How soon can you start?", answer: `We aim to respond quickly and schedule the work as soon as possible — get in touch and we'll find a time that works for you.` },
-      { question: "Do you offer a guarantee?", answer: licenseNumber ? `Yes — ${businessName || "we"} stand behind our work and are fully licensed & insured (License #${licenseNumber}).` : `Yes — ${businessName || "we"} stand behind our work and are fully licensed & insured for your peace of mind.` },
+      { question: "Do you offer a guarantee?", answer: licenseNumber ? `We stand behind our work — ${businessName || "we"} ${businessName ? "is" : "are"} licensed (License #${licenseNumber}).` : `We stand behind the quality of our work. Get in touch to discuss your specific project.` },
     ],
   })),
 });

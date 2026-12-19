@@ -127,12 +127,13 @@ export default function EditSite() {
 function EditSiteInner() {
   const searchParams = useSearchParams();
   const siteId = searchParams.get("site");
+  const sectionParam = searchParams.get("section");
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
-  const [openSection, setOpenSection] = useState<string | null>(null);
+  const [openSection, setOpenSection] = useState<string | null>(sectionParam);
 
   // ── Business (pinned top — not a visible page section) ──
   const [businessName, setBusinessName] = useState("");
@@ -143,7 +144,6 @@ function EditSiteInner() {
   const [hours, setHours] = useState("");
   const [licenseNumber, setLicenseNumber] = useState("");
   const [notifyEmail, setNotifyEmail] = useState(true);
-  const [notifySms, setNotifySms] = useState(true);
   const [logoUrl, setLogoUrl] = useState("");
   const [template, setTemplate] = useState("classic");
   const [uploading, setUploading] = useState(false);
@@ -167,7 +167,7 @@ function EditSiteInner() {
     { value: "5+", label: "Years in Business" },
     { value: "200+", label: "Jobs Completed" },
     { value: "5★", label: "Average Rating" },
-    { value: "100%", label: "Licensed & Insured" },
+    { value: "✓", label: "Licensed" },
   ]);
 
   // ── About ──
@@ -237,7 +237,6 @@ function EditSiteInner() {
         setHours(s.hours || "");
         setLicenseNumber(s.license_number || "");
         setNotifyEmail(s.notify_email !== false);
-        setNotifySms(s.notify_sms !== false);
         setLogoUrl(s.logo_url || "");
         setTemplate(s.template || "classic");
         // Start from whatever was saved, then enforce content rules:
@@ -273,8 +272,8 @@ function EditSiteInner() {
         // Compute fallbacks that match what the live site shows
         const licClean = (s.license_number || "").replace(/^license\s*#?\s*/i, "").trim();
         const fallbackGuaranteeLine = licClean
-          ? `Fully licensed & insured — License #${licClean}.`
-          : "Fully licensed & insured for your peace of mind.";
+          ? `Licensed — License #${licClean}.`
+          : "";
         const fallbackWhyPoints = [
           "Local, reliable, and easy to reach",
           "Honest pricing with no surprises",
@@ -295,6 +294,18 @@ function EditSiteInner() {
         const extractedJobs  = jobsM  ? jobsM[1].replace(/[,\.]/g, "") + "+" : null;
         const areaCity = area.split(/\s+and\s+/i)[0].split(/[,&]/)[0].trim().split(" ")[0];
 
+        // Build real stats matching what the site shows — same logic as site/[id]/page.tsx
+        const yearsVal = s.years_in_business
+          ? s.years_in_business + "+"
+          : (extractedYears || null);
+        const jobsVal = s.jobs_completed
+          ? s.jobs_completed + "+"
+          : (extractedJobs || null);
+        const realStats: { value: string; label: string }[] = [];
+        if (yearsVal) realStats.push({ value: yearsVal, label: "Years in Business" });
+        if (jobsVal)  realStats.push({ value: jobsVal,  label: "Jobs Completed" });
+        if (s.license_number) realStats.push({ value: "✓", label: "Licensed" });
+
         if (g) {
           setHeadline(g.headline || `${tr} services you can count on`);
           setSubheadline(g.subheadline || `${biz || "We"} proudly serve ${area} with fast, reliable work and honest pricing.`);
@@ -307,18 +318,7 @@ function EditSiteInner() {
           const pts = g.whyChooseUs?.points?.filter(Boolean) || [];
           setWhyPoints(pts.length >= 3 ? pts : [...pts, ...fallbackWhyPoints.slice(pts.length)]);
           if (g.process?.length > 0) setProcessSteps(g.process);
-          // Stats — prefer generated but override years/jobs with real extracted numbers
-          const baseStats = g.stats?.length > 0 ? [...g.stats] : [
-            { value: extractedYears || "5+", label: "Years in Business" },
-            { value: extractedJobs || "200+", label: "Jobs Completed" },
-            { value: "5★", label: "Average Rating" },
-            { value: "100%", label: "Licensed & Insured" },
-          ];
-          if (extractedYears) baseStats[0] = { ...baseStats[0], value: extractedYears, label: "Years in Business" };
-          if (extractedJobs)  baseStats[1] = { ...baseStats[1], value: extractedJobs };
-          baseStats[2] = { value: "5★", label: "Average Rating" };
-          baseStats[3] = { value: "100%", label: "Licensed & Insured" };
-          setStats(baseStats);
+          setStats(realStats.length > 0 ? realStats : g.stats || []);
           const descs: Record<string, string> = {};
           for (const d of g.serviceDetails || []) { if (d.title && d.description) descs[d.title] = d.description; }
           setServiceDescriptions(descs);
@@ -334,12 +334,7 @@ function EditSiteInner() {
           setServices(parseRaw(s.services || ""));
           setWhyPoints(fallbackWhyPoints);
           setProcessSteps(fallbackProcess);
-          setStats([
-            { value: extractedYears || "5+", label: "Years in Business" },
-            { value: extractedJobs || "200+", label: "Jobs Completed" },
-            { value: "5★", label: "Average Rating" },
-            { value: "100%", label: "Licensed & Insured" },
-          ]);
+          setStats(realStats);
         }
       })
       .finally(() => setLoading(false));
@@ -449,7 +444,7 @@ function EditSiteInner() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          siteId, businessName, phone, email, address, hours, logoUrl, template, licenseNumber, notifyEmail, notifySms,
+          siteId, businessName, phone, email, address, hours, logoUrl, template, licenseNumber, notifyEmail,
           headline, subheadline, ctaText,
           about, guaranteeLine, responsePromise, trustLine,
           services, serviceDescriptions,
@@ -481,12 +476,12 @@ function EditSiteInner() {
   // ─── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen bg-[#0b1220] text-[#eef1f6] px-4 sm:px-6 py-12">
+    <div className="min-h-screen bg-[#0b1220] text-[#eef1f6] px-4 sm:px-6 pt-4 pb-12">
       <div className="max-w-2xl mx-auto">
 
         {/* Top bar */}
         <div className="flex items-center justify-between mb-10">
-          <span className="text-2xl font-extrabold tracking-tight">Piet<span className="text-[#f59e0b]">Pilot</span></span>
+          <img src="/logo.png" alt="PietPilot" className="h-36" />
           <Link href={`/dashboard?site=${siteId}`} className="text-white/40 hover:text-white/70 text-sm transition-colors">← Back</Link>
         </div>
 
@@ -701,14 +696,20 @@ function EditSiteInner() {
 
                   {/* ── STATS ── */}
                   {id === "stats" && <>
-                    <p className="text-white/40 text-xs">Keep values short — they display as large bold numbers.</p>
+                    <p className="text-white/40 text-xs">Keep values short — they display as large bold numbers. Max 4 badges.</p>
                     <div className="grid grid-cols-2 gap-3">
                       {stats.map((stat, i) => (
-                        <div key={i} className="rounded-xl border border-white/[0.06] bg-[#0b1220] p-3">
+                        <div key={i} className="rounded-xl border border-white/[0.06] bg-[#0b1220] p-3 relative group">
+                          <button
+                            type="button"
+                            onClick={() => setStats((prev) => prev.filter((_, j) => j !== i))}
+                            className="absolute top-2 right-2 w-6 h-6 rounded-full bg-white/5 hover:bg-red-500/20 text-white/30 hover:text-red-400 text-xs font-bold flex items-center justify-center transition-colors opacity-0 group-hover:opacity-100"
+                            title="Remove badge"
+                          >×</button>
                           <input
                             type="text" value={stat.value} maxLength={12}
                             onChange={(e) => setStats((prev) => prev.map((s, j) => j === i ? { ...s, value: e.target.value } : s))}
-                            placeholder={i === 0 ? "e.g. 10+" : i === 1 ? "e.g. 500+" : i === 2 ? "e.g. 5★" : "e.g. 100%"}
+                            placeholder="e.g. 10+"
                             className="w-full bg-transparent border border-white/10 rounded-lg px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-[#f59e0b]/50 mb-2 placeholder:text-white/20"
                           />
                           <input
@@ -719,6 +720,16 @@ function EditSiteInner() {
                           />
                         </div>
                       ))}
+                      {stats.length < 4 && (
+                        <button
+                          type="button"
+                          onClick={() => setStats((prev) => [...prev, { value: "", label: "" }])}
+                          className="rounded-xl border border-dashed border-white/10 hover:border-[#f59e0b]/40 bg-[#0b1220] p-3 flex flex-col items-center justify-center gap-1 text-white/30 hover:text-[#f59e0b] transition-colors min-h-[88px]"
+                        >
+                          <span className="text-2xl font-light">+</span>
+                          <span className="text-xs">Add badge</span>
+                        </button>
+                      )}
                     </div>
                   </>}
 
@@ -732,12 +743,29 @@ function EditSiteInner() {
 
                   {/* ── WHY CHOOSE US ── */}
                   {id === "why" && <>
-                    <p className="text-white/40 text-xs">3 short reasons customers should pick you — shown as bold cards.</p>
+                    <p className="text-white/40 text-xs">Short reasons customers should pick you — shown as bold cards. Max 6.</p>
                     {whyPoints.map((pt, i) => (
-                      <Field key={i} label={`Reason ${i + 1}`} value={pt}
-                        onChange={(v) => setWhyPoints((pts) => pts.map((p, j) => j === i ? v : p))}
-                        placeholder={["Local, reliable, and easy to reach", "Honest pricing with no surprises", "Quality work, done right the first time"][i]} />
+                      <div key={i} className="flex items-start gap-2">
+                        <div className="flex-1">
+                          <Field label={`Reason ${i + 1}`} value={pt}
+                            onChange={(v) => setWhyPoints((pts) => pts.map((p, j) => j === i ? v : p))}
+                            placeholder={["Local, reliable, and easy to reach", "Honest pricing with no surprises", "Quality work, done right the first time"][i] || "Another reason customers choose you"} />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setWhyPoints((pts) => pts.filter((_, j) => j !== i))}
+                          className="mt-6 w-8 h-9 rounded-lg bg-white/5 hover:bg-red-500/20 text-white/30 hover:text-red-400 text-sm font-bold flex items-center justify-center transition-colors flex-none"
+                          title="Remove reason"
+                        >×</button>
+                      </div>
                     ))}
+                    {whyPoints.length < 6 && (
+                      <button
+                        type="button"
+                        onClick={() => setWhyPoints((pts) => [...pts, ""])}
+                        className="w-full py-2.5 rounded-xl border border-dashed border-white/10 hover:border-[#f59e0b]/40 text-white/30 hover:text-[#f59e0b] text-sm font-medium transition-colors"
+                      >+ Add reason</button>
+                    )}
                   </>}
 
                   {/* ── SERVICES ── */}
@@ -897,13 +925,6 @@ function EditSiteInner() {
                             <p className="text-xs text-white/30">Receive an email when a new lead comes in</p>
                           </div>
                           <Toggle on={notifyEmail} onToggle={() => setNotifyEmail(v => !v)} />
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="text-sm font-semibold text-white">SMS notification</p>
-                            <p className="text-xs text-white/30">Receive a text message when a new lead comes in</p>
-                          </div>
-                          <Toggle on={notifySms} onToggle={() => setNotifySms(v => !v)} />
                         </div>
                       </div>
                     </div>

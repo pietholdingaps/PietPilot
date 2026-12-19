@@ -18,15 +18,25 @@ type Lead = {
 };
 
 type AdVariant = { headlines: string[]; descriptions: string[]; paused?: boolean };
-type GeneratedAds = {
+type Campaign = {
+  id: string;
   ads: AdVariant[];
   keywords?: string[];
-  negativeKeywords?: string[];
-  estimatedClicksPerDay?: number;
-  estimatedLeadsPerMonth?: number;
   focusService: string;
   paused?: boolean;
   dailyBudget: number;
+  startedAt?: string;
+  googleCampaignId?: string;
+  googleLinked?: boolean;
+};
+type GeneratedAds = {
+  // new format
+  campaigns?: Campaign[];
+  // old format (legacy)
+  ads?: AdVariant[];
+  focusService?: string;
+  paused?: boolean;
+  dailyBudget?: number;
 };
 
 type SiteInfo = {
@@ -50,6 +60,8 @@ type SiteInfo = {
   setup_completed?: Record<string, boolean> | null;
   generated_copy?: { services?: Array<{ photo?: string; customPhoto?: string }>; reviews?: Array<{ text: string }> };
   generated_ads?: GeneratedAds;
+  google_ads_connected?: boolean | null;
+  google_ads_customer_id?: string | null;
 };
 
 export default function Dashboard() {
@@ -69,7 +81,24 @@ function DashboardInner() {
   const [loading, setLoading] = useState(true);
   const [regenerating, setRegenerating] = useState(false);
   const [regenDone, setRegenDone] = useState(false);
+  const [refreshingPhotos, setRefreshingPhotos] = useState(false);
+  const [photosDone, setPhotosDone] = useState(false);
   const [expandedLead, setExpandedLead] = useState<string | null>(null);
+
+  // ── Setup completed ──
+  const [mapsMarking, setMapsMarking] = useState(false);
+
+  async function markMapsDone() {
+    if (!siteId) return;
+    setMapsMarking(true);
+    await fetch("/api/dashboard/edit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ siteId, setup_completed: { ...site?.setup_completed, googlemaps: true } }),
+    });
+    setSite((prev) => prev ? { ...prev, setup_completed: { ...prev.setup_completed, googlemaps: true } } : prev);
+    setMapsMarking(false);
+  }
 
   // ── Google Ads ──
   const [adFocus, setAdFocus] = useState("all");
@@ -77,6 +106,7 @@ function DashboardInner() {
   const [generatingAds, setGeneratingAds] = useState(false);
   const [generatedAds, setGeneratedAds] = useState<GeneratedAds | null>(null);
   const [adsError, setAdsError] = useState("");
+  const [adsTotals, setAdsTotals] = useState<{ clicks: number; costUsd: number } | null>(null);
 
   async function updateAds(newAds: AdVariant[]) {
     setGeneratedAds((prev) => prev ? { ...prev, ads: newAds } : null);
@@ -88,13 +118,13 @@ function DashboardInner() {
   }
 
   function toggleAdPause(index: number) {
-    if (!generatedAds) return;
+    if (!generatedAds?.ads) return;
     const updated = generatedAds.ads.map((ad, i) => i === index ? { ...ad, paused: !ad.paused } : ad);
     updateAds(updated);
   }
 
   function deleteAd(index: number) {
-    if (!generatedAds) return;
+    if (!generatedAds?.ads) return;
     updateAds(generatedAds.ads.filter((_, i) => i !== index));
   }
 
@@ -126,16 +156,28 @@ function DashboardInner() {
   }
 
   useEffect(() => {
-    // Priority: ?site= param > auth session > localStorage (legacy)
     const siteParam = searchParams.get("site") || localStorage.getItem("pietpilot_site_id");
-    const url = siteParam ? `/api/dashboard?site=${siteParam}` : "/api/dashboard";
-    setLoading(true);
-    fetch(url)
-      .then((res) => res.json())
-      .then((data) => {
+
+    async function load() {
+      setLoading(true);
+      // If no localStorage site, check auth — redirect to login if not signed in
+      if (!siteParam) {
+        const supabase = createSupabaseClient();
+        const authRes = await supabase.auth.getUser();
+        const user = authRes.data.user;
+        if (!user) {
+          router.push("/login?next=/dashboard");
+          return;
+        }
+      }
+      const url = siteParam ? `/api/dashboard?site=${siteParam}` : "/api/dashboard";
+      try {
+        const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}_t=${Date.now()}`, { cache: "no-store" });
+        const data = await res.json();
         if (data.site) {
           setSite(data.site);
           setSiteId(data.site.id);
+          localStorage.setItem("pietpilot_site_id", data.site.id);
           if (data.site.generated_ads) {
             setGeneratedAds(data.site.generated_ads);
             setAdFocus(data.site.generated_ads.focusService || "all");
@@ -143,9 +185,19 @@ function DashboardInner() {
           }
         }
         if (data.leads) setLeads(data.leads);
-      })
-      .finally(() => setLoading(false));
-  }, [searchParams]);
+        // Fetch ads stats in background
+        if (data.site?.id && data.site?.google_ads_customer_id) {
+          fetch(`/api/ads-stats?site=${data.site.id}`)
+            .then(r => r.json())
+            .then(s => { if (s.totals) setAdsTotals(s.totals); })
+            .catch(() => {});
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+    load();
+  }, [searchParams, router]);
 
   async function handleRegenerate() {
     if (!siteId || regenerating) return;
@@ -163,14 +215,28 @@ function DashboardInner() {
     }
   }
 
+  async function handleRefreshPhotos() {
+    if (!siteId || refreshingPhotos) return;
+    setRefreshingPhotos(true);
+    setPhotosDone(false);
+    try {
+      await fetch("/api/refresh-photos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ siteId }),
+      });
+      setPhotosDone(true);
+    } finally {
+      setRefreshingPhotos(false);
+    }
+  }
+
   return (
-    <div className="min-h-screen bg-[#0b1220] text-[#eef1f6] px-6 py-12">
+    <div className="min-h-screen bg-[#0b1220] text-[#eef1f6] px-6 pt-4 pb-12">
       <div className="max-w-5xl mx-auto">
         {/* HEADER */}
         <div className="flex items-center justify-between mb-10">
-          <span className="text-2xl font-extrabold tracking-tight">
-            Piet<span className="text-[#f59e0b]">Pilot</span>
-          </span>
+          <img src="/logo.png" alt="PietPilot" className="h-36" />
           <button
             onClick={async () => {
               const supabase = createSupabaseClient();
@@ -212,7 +278,7 @@ function DashboardInner() {
                   Profile
                 </Link>
                 <a
-                  href={site.slug ? `/${site.slug}` : `/site/${site.id}`}
+                  href={site.custom_domain ? `https://${site.custom_domain}` : site.slug ? `/${site.slug}` : `/site/${site.id}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="border border-white/10 hover:border-white/25 text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors"
@@ -243,11 +309,11 @@ function DashboardInner() {
                   <p className="text-white/40 text-sm mb-4">{site.trade || "Your business"} · {site.area?.split(",")[0] || "Local area"}</p>
                 </div>
                 <div className="grid grid-cols-2 gap-2 pt-4 border-t border-white/[0.06]">
-                  <a href={site.slug ? `/${site.slug}` : `/site/${site.id}`} target="_blank" rel="noopener noreferrer"
+                  <a href={site.custom_domain ? `https://${site.custom_domain}` : site.slug ? `/${site.slug}` : `/site/${site.id}`} target="_blank" rel="noopener noreferrer"
                     className="text-center py-2 rounded-xl border border-white/10 hover:border-white/25 transition-colors">
                     <p className="text-xs text-white/40">Website</p>
                     <p className="text-xs font-bold text-[#f59e0b] mt-0.5 truncate px-1">
-                      {site.slug ? `/${site.slug}` : "View →"}
+                      {site.custom_domain || (site.slug ? `/${site.slug}` : "View →")}
                     </p>
                   </a>
                   <div className="text-center py-2 rounded-xl border border-white/10">
@@ -304,19 +370,55 @@ function DashboardInner() {
                 </div>
               </div>
 
-              <div className="card rounded-2xl p-7 border border-[#f59e0b]/15">
-                <div className="text-xs font-bold uppercase tracking-widest text-[#f59e0b] mb-3">🗺️ Google Maps</div>
-                <h3 className="text-base font-bold text-white mb-1">Get found on Google Maps</h3>
-                <p className="text-white/40 text-sm leading-relaxed mb-4">Set up your free Google Business Profile — the #1 thing you can do to get more local customers.</p>
-                <a
-                  href="https://business.google.com/create"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-block bg-[#f59e0b] hover:bg-[#fbbf24] text-[#0b1220] font-bold text-xs px-4 py-2 rounded-lg transition-colors"
-                >
-                  Set up for free →
-                </a>
-              </div>
+              {(() => {
+                const mapsDone = !!(site?.setup_completed?.googlemaps);
+                const mapsSearchUrl = `https://www.google.com/maps/search/${encodeURIComponent((site?.business_name || "") + " " + (site?.area || ""))}`;
+                return (
+                  <div className="card rounded-2xl p-7 flex flex-col">
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="text-xs font-bold uppercase tracking-widest text-[#f59e0b]">🗺️ Google Maps</div>
+                      {mapsDone && (
+                        <div className="flex items-center gap-1.5 bg-green-500/10 border border-green-500/20 rounded-full px-3 py-1">
+                          <span className="w-1.5 h-1.5 rounded-full bg-green-400 flex-none" />
+                          <span className="text-green-400 text-xs font-bold">Setup complete</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {!mapsDone ? (
+                      <>
+                        <h3 className="text-base font-bold text-white mb-1">Get found on Google Maps</h3>
+                        <p className="text-white/40 text-sm leading-relaxed mb-4 flex-1">Set up your free Google Business Profile — the #1 thing you can do to get more local customers.</p>
+                        <div className="flex flex-col gap-2">
+                          <a href="https://business.google.com/create" target="_blank" rel="noopener noreferrer"
+                            className="flex items-center justify-center w-full py-2.5 rounded-xl bg-[#f59e0b] hover:bg-[#fbbf24] text-[#0b1220] text-sm font-bold transition-colors">
+                            Set up for free →
+                          </a>
+                          <button type="button" onClick={markMapsDone} disabled={mapsMarking}
+                            className="text-xs text-white/30 hover:text-white/60 transition-colors py-1">
+                            {mapsMarking ? "Saving…" : "Already done? Mark as complete ✓"}
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <h3 className="text-base font-bold text-white mb-1">{site?.business_name}</h3>
+                        <p className="text-white/40 text-sm mb-4 flex-1">Your Google Business Profile is active. Customers can find and review you on Google Maps.</p>
+                        <div className="flex flex-col gap-2">
+                          <a href={mapsSearchUrl} target="_blank" rel="noopener noreferrer"
+                            className="flex items-center justify-center w-full py-2.5 rounded-xl bg-[#f59e0b] hover:bg-[#fbbf24] text-[#0b1220] text-sm font-bold transition-colors">
+                            View on Google Maps ↗
+                          </a>
+                          <a href="https://business.google.com/" target="_blank" rel="noopener noreferrer"
+                            className="flex items-center justify-center w-full py-2.5 rounded-xl border border-white/10 hover:border-white/20 text-white/60 hover:text-white text-sm font-medium transition-colors">
+                            Edit profile →
+                          </a>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
 
             {/* LEADS + ADS row */}
@@ -397,15 +499,31 @@ function DashboardInner() {
 
             {/* GOOGLE ADS */}
             {(() => {
-              const hasActiveCampaign = generatedAds && generatedAds.ads && generatedAds.ads.length > 0;
+              // Support both new format (campaigns[]) and legacy format (ads[])
+              const campaigns: Campaign[] = generatedAds?.campaigns || (generatedAds?.ads ? [{ id: "legacy", ads: generatedAds.ads, focusService: generatedAds.focusService || "all", dailyBudget: generatedAds.dailyBudget || 20, paused: generatedAds.paused }] : []);
+              const isActuallyRunning = campaigns.some(c => !c.paused);
+              const activeCampaign = campaigns.find(c => !c.paused) || campaigns[0] || null;
+              const firstAd = activeCampaign?.ads?.[0] || null;
+              const totalBudget = campaigns.filter(c => !c.paused).reduce((sum, c) => sum + (c.dailyBudget || 0), 0);
+
               return (
                 <div className="card rounded-2xl p-6 flex flex-col">
-                  <div className="mb-4">
-                    <div className="text-xs font-bold uppercase tracking-widest text-[#f59e0b] mb-1">Google Ads</div>
-                    <h2 className="text-lg font-bold text-white">AI-generated ads</h2>
+                  <div className="flex items-start justify-between mb-4">
+                    <div>
+                      <div className="text-xs font-bold uppercase tracking-widest text-[#f59e0b] mb-1">Google Ads</div>
+                      <h2 className="text-lg font-bold text-white">
+                        {isActuallyRunning ? "Your live ad" : activeCampaign ? "Ad paused" : "AI-generated ads"}
+                      </h2>
+                    </div>
+                    {isActuallyRunning && (
+                      <div className="flex items-center gap-1.5 bg-green-500/10 border border-green-500/20 rounded-full px-3 py-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse flex-none" />
+                        <span className="text-green-400 text-xs font-bold">Running</span>
+                      </div>
+                    )}
                   </div>
 
-                  {!hasActiveCampaign ? (
+                  {!activeCampaign ? (
                     <div className="flex-1 flex flex-col justify-between">
                       <div className="space-y-3 mb-5">
                         {[
@@ -425,30 +543,55 @@ function DashboardInner() {
                       </Link>
                     </div>
                   ) : (
-                    <div className="flex flex-col flex-1 space-y-3">
-                      <div className="flex items-center gap-2">
-                        <span className={`w-2 h-2 rounded-full flex-none ${generatedAds.paused ? "bg-white/20" : "bg-green-400"}`} />
-                        <span className="text-sm text-white/60">
-                          {generatedAds.paused ? "Paused · $0/day" : `Running · $${generatedAds.dailyBudget}/day`}
-                        </span>
+                    <div className="flex flex-col flex-1 gap-3">
+                      {/* Budget pill */}
+                      <div className="flex items-center gap-2 text-sm text-white/50">
+                        <span className="font-mono text-white font-bold">${totalBudget}/day</span>
                         <span className="text-white/20">·</span>
-                        <span className="text-white/40 text-sm">{generatedAds.focusService === "all" ? "All services" : generatedAds.focusService}</span>
+                        <span>{activeCampaign.focusService === "all" ? "All services" : activeCampaign.focusService}</span>
+                        {activeCampaign.startedAt && (
+                          <span className="ml-auto text-xs text-white/30">
+                            since {new Date(activeCampaign.startedAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          </span>
+                        )}
                       </div>
-                      {generatedAds.ads.slice(0, 1).map((ad, i) => (
-                        <div key={i} className="rounded-xl border bg-[#0b1220] border-white/[0.07] p-4">
-                          <div className="space-y-0.5 mb-1">
-                            {ad.headlines.map((h, j) => (
-                              <span key={j} className="text-[#4285f4] text-sm font-semibold">
-                                {h}{j < ad.headlines.length - 1 ? <span className="text-white/20 mx-1">|</span> : ""}
-                              </span>
-                            ))}
+
+                      {/* Stats row */}
+                      {adsTotals && (adsTotals.clicks > 0 || adsTotals.costUsd > 0) && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="rounded-xl bg-white/[0.04] border border-white/[0.06] px-4 py-3 text-center">
+                            <p className="text-xl font-extrabold text-white">{adsTotals.clicks}</p>
+                            <p className="text-xs text-white/35 mt-0.5">Clicks (30d)</p>
                           </div>
-                          <p className="text-white/40 text-xs">{ad.descriptions[0]}</p>
+                          <div className="rounded-xl bg-white/[0.04] border border-white/[0.06] px-4 py-3 text-center">
+                            <p className="text-xl font-extrabold text-white">${adsTotals.costUsd.toFixed(2)}</p>
+                            <p className="text-xs text-white/35 mt-0.5">Spent (30d)</p>
+                          </div>
                         </div>
-                      ))}
+                      )}
+
+                      {/* Google ad preview */}
+                      {firstAd && (
+                        <div className="rounded-xl bg-white p-4 shadow-sm flex-1">
+                          {/* Ad label */}
+                          <div className="flex items-center gap-1.5 mb-2">
+                            <span className="text-[10px] font-bold border border-[#006621] text-[#006621] rounded px-1 leading-tight">Ad</span>
+                            <span className="text-[#006621] text-xs truncate">{site?.custom_domain || `pietpilot.com/${site?.slug || ""}`}</span>
+                          </div>
+                          {/* Headlines */}
+                          <p className="text-[#1a0dab] text-base font-normal leading-snug mb-1 line-clamp-2">
+                            {firstAd.headlines.join(" | ")}
+                          </p>
+                          {/* Description */}
+                          <p className="text-[#545454] text-sm leading-snug line-clamp-2">
+                            {firstAd.descriptions[0]}
+                          </p>
+                        </div>
+                      )}
+
                       <Link href={`/ads?site=${siteId}`}
-                        className="mt-auto flex items-center justify-center w-full py-3 rounded-xl bg-[#f59e0b] hover:bg-[#fbbf24] text-[#0b1220] text-sm font-bold transition-colors">
-                        Manage Google Ads →
+                        className="flex items-center justify-center w-full py-2.5 rounded-xl border border-white/10 hover:border-white/20 text-white/60 hover:text-white text-sm font-medium transition-colors">
+                        Manage ads →
                       </Link>
                     </div>
                   )}
