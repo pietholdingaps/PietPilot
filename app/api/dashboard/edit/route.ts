@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireSiteOwner } from "@/lib/siteAuth";
 import { createClient } from "@supabase/supabase-js";
 import { GeneratedSiteCopy } from "@/lib/siteTypes";
 import { generateServiceDescription } from "@/lib/serviceDescriptions";
@@ -54,6 +55,8 @@ export async function POST(req: NextRequest) {
     } = body;
 
     if (!siteId) return NextResponse.json({ error: "Missing site id" }, { status: 400 });
+    const owner = await requireSiteOwner(siteId);
+    if (!owner.ok) return owner.response;
 
     const { data: existing, error: fetchError } = await supabase
       .from("onboarding_submissions")

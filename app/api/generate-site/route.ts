@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireSiteOwner } from "@/lib/siteAuth";
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { generateServiceDescription } from "@/lib/serviceDescriptions";
@@ -24,6 +25,8 @@ export async function POST(req: NextRequest) {
   try {
     const { id } = await req.json();
     if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
+    const owner = await requireSiteOwner(id);
+    if (!owner.ok) return owner.response;
 
     const { data: submission, error: fetchError } = await supabase
       .from("onboarding_submissions")

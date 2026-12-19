@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServer, createSupabaseAdmin } from "@/lib/supabase/server";
+import { requireSiteOwner } from "@/lib/siteAuth";
 
 export async function GET(req: NextRequest) {
   const admin = createSupabaseAdmin();
@@ -25,8 +26,10 @@ export async function GET(req: NextRequest) {
     // fall through to site ID lookup
   }
 
-  // Fallback: explicit site ID
+  // Fallback: explicit site ID — only for the signed-in owner of that site
   if (!submission && siteIdParam) {
+    const owner = await requireSiteOwner(siteIdParam);
+    if (!owner.ok) return owner.response;
     const { data } = await admin
       .from("onboarding_submissions")
       .select("*")

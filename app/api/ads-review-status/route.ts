@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireSiteOwner } from "@/lib/siteAuth";
 import { createClient } from "@supabase/supabase-js";
 import { getAdReviewStatus } from "@/lib/googleAds";
 
 export async function GET(req: NextRequest) {
   const siteId = req.nextUrl.searchParams.get("siteId");
   if (!siteId) return NextResponse.json({ error: "Missing siteId" }, { status: 400 });
+  const owner = await requireSiteOwner(siteId);
+  if (!owner.ok) return owner.response;
 
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

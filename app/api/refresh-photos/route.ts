@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireSiteOwner } from "@/lib/siteAuth";
 import { createClient } from "@supabase/supabase-js";
 import { getPexelsQuery } from "@/lib/pexelsQuery";
 
@@ -10,6 +11,8 @@ export async function POST(req: NextRequest) {
 
   const { siteId } = await req.json();
   if (!siteId) return NextResponse.json({ error: "Missing siteId" }, { status: 400 });
+  const owner = await requireSiteOwner(siteId);
+  if (!owner.ok) return owner.response;
 
   const pexelsKey = process.env.PEXELS_API_KEY;
   if (!pexelsKey) return NextResponse.json({ error: "No Pexels key" }, { status: 500 });

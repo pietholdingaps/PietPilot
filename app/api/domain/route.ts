@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireSiteOwner } from "@/lib/siteAuth";
 import { createClient } from "@supabase/supabase-js";
 
 export async function POST(req: NextRequest) {
@@ -10,6 +11,8 @@ export async function POST(req: NextRequest) {
   try {
     const { siteId, domain } = await req.json();
     if (!siteId || !domain) return NextResponse.json({ error: "Missing fields" }, { status: 400 });
+    const owner = await requireSiteOwner(siteId);
+    if (!owner.ok) return owner.response;
 
     const clean = domain.toLowerCase().trim().replace(/^https?:\/\//, "").replace(/\/$/, "");
 
@@ -61,6 +64,8 @@ export async function DELETE(req: NextRequest) {
   try {
     const { siteId } = await req.json();
     if (!siteId) return NextResponse.json({ error: "Missing siteId" }, { status: 400 });
+    const owner = await requireSiteOwner(siteId);
+    if (!owner.ok) return owner.response;
 
     await supabase.from("onboarding_submissions").update({ custom_domain: null }).eq("id", siteId);
     return NextResponse.json({ ok: true });

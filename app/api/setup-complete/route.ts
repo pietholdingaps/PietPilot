@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireSiteOwner } from "@/lib/siteAuth";
 import { createSupabaseAdmin } from "@/lib/supabase/server";
 
 export async function POST(req: NextRequest) {
   const { siteId, step } = await req.json();
   if (!siteId || !step) return NextResponse.json({ error: "Missing params" }, { status: 400 });
+  const owner = await requireSiteOwner(siteId);
+  if (!owner.ok) return owner.response;
 
   const admin = createSupabaseAdmin();
 

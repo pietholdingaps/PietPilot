@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireSiteOwner } from "@/lib/siteAuth";
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 import { createGoogleAdsCampaign, updateCampaignBudget, createConversionAction } from "@/lib/googleAds";
@@ -15,6 +16,8 @@ export async function POST(req: NextRequest) {
   try {
     const { siteId, focusService, dailyBudget } = await req.json();
     if (!siteId) return NextResponse.json({ error: "Missing siteId" }, { status: 400 });
+    const owner = await requireSiteOwner(siteId);
+    if (!owner.ok) return owner.response;
 
     const { data: site } = await supabase
       .from("onboarding_submissions")

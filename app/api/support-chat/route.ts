@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireSiteOwner } from "@/lib/siteAuth";
 import { createClient } from "@supabase/supabase-js";
 import Anthropic from "@anthropic-ai/sdk";
 
@@ -9,6 +10,8 @@ export async function POST(req: NextRequest) {
   if (!siteId || !messages?.length) {
     return NextResponse.json({ error: "Missing siteId or messages" }, { status: 400 });
   }
+  const owner = await requireSiteOwner(siteId);
+  if (!owner.ok) return owner.response;
 
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

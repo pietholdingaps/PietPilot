@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireSiteOwner } from "@/lib/siteAuth";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 
@@ -12,6 +13,8 @@ export async function POST(req: NextRequest) {
   try {
     const { siteId } = await req.json();
     if (!siteId) return NextResponse.json({ error: "Missing siteId" }, { status: 400 });
+    const owner = await requireSiteOwner(siteId);
+    if (!owner.ok) return owner.response;
 
     const { data: site } = await supabase
       .from("onboarding_submissions")
