@@ -206,6 +206,45 @@ export async function getCampaignStats(customerId: string, googleCampaignId: str
   };
 }
 
+// Account health: tells the customer when their ads should be running but aren't.
+// Google's API does NOT expose "paused for unpaid balance" (customer + billing still read
+// ENABLED/APPROVED), so a billing problem shows up as zero impressions on a running campaign.
+export type AdsHealthProblem = "account_suspended" | "paused_in_google" | "not_showing";
+
+export async function getAdsHealth(
+  customerId: string,
+  runningCampaigns: { googleCampaignId: string; startedAt?: string }[]
+): Promise<AdsHealthProblem | null> {
+  if (!runningCampaigns.length) return null;
+  const token = await getAccessToken();
+  const cid = customerId.replace(/-/g, "");
+
+  const [customer] = await search(cid, "SELECT customer.status FROM customer", token);
+  const status = (customer?.customer as { status?: string } | undefined)?.status;
+  if (status && status !== "ENABLED") return "account_suspended";
+
+  const ids = runningCampaigns.map(c => c.googleCampaignId).join(",");
+  const statusRows = await search(cid, `SELECT campaign.id, campaign.status FROM campaign WHERE campaign.id IN (${ids})`, token);
+  const enabledInGoogle = statusRows.filter(r => (r.campaign as { status?: string }).status === "ENABLED");
+  if (enabledInGoogle.length === 0) return "paused_in_google";
+
+  // Only judge campaigns that have had time to get through Google's ad review
+  const DAY = 86_400_000;
+  const old = runningCampaigns.filter(c => !c.startedAt || Date.now() - new Date(c.startedAt).getTime() > 4 * DAY);
+  if (!old.length) return null;
+
+  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+  const from = fmt(new Date(Date.now() - 3 * DAY));
+  const to = fmt(new Date(Date.now() - 1 * DAY));
+  const metricRows = await search(cid, `
+    SELECT campaign.id, metrics.impressions FROM campaign
+    WHERE campaign.id IN (${old.map(c => c.googleCampaignId).join(",")})
+      AND segments.date BETWEEN '${from}' AND '${to}'
+  `, token);
+  const impressions = metricRows.reduce((sum, r) => sum + Number((r.metrics as { impressions?: string })?.impressions || 0), 0);
+  return impressions === 0 ? "not_showing" : null;
+}
+
 // Creates a "Contact form submission" conversion action and returns the conversion label
 export async function createConversionAction(customerId: string): Promise<string | null> {
   try {

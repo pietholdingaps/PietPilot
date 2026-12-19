@@ -158,6 +158,14 @@ A: Yes — go to Dashboard → Edit website (/dashboard/edit) → Services secti
 Q: How do I cancel?
 A: Go to Profile (/profile) → click "Manage billing". The website goes offline when the subscription ends.
 
+Q: My ads stopped / aren't showing / Google paused my account / my card was declined. What do I do?
+A: The customer pays Google directly, so PietPilot cannot fix payments for them. Steps:
+1. Open Google Ads billing: https://ads.google.com/aw/billing/summary and sign in.
+2. Check the card is valid, or add a new one.
+3. If there's an outstanding balance, click "Make a payment".
+4. Ads restart automatically, usually within a few hours.
+If Google asks for advertiser verification, they must complete it in Google Ads (Billing → Advertiser verification) before the deadline, or Google pauses the account. Never ask for or accept card details in this chat.
+
 Q: What happens to my Google Ads if I cancel?
 A: PietPilot stops managing the campaigns, but their Google Ads account and all campaign history stays in their own Google account — nothing is deleted.
 

@@ -5,6 +5,7 @@ import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseClient } from "@/lib/supabase/client";
 import SetupChecklist from "@/app/components/SetupChecklist";
+import AdsHealthBanner from "@/app/components/AdsHealthBanner";
 
 type Lead = {
   id: string;
@@ -293,6 +294,9 @@ function DashboardInner() {
                 </Link>
               </div>
             </div>
+
+            {/* GOOGLE ADS PROBLEMS (e.g. card declined) */}
+            <AdsHealthBanner siteId={site.id} />
 
             {/* SETUP CHECKLIST */}
             <SetupChecklist site={site} />

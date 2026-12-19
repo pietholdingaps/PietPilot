@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseClient } from "@/lib/supabase/client";
+import AdsHealthBanner from "@/app/components/AdsHealthBanner";
 
 type Campaign = {
   id: string;
@@ -538,6 +539,8 @@ function AdsInner() {
             </button>
           )}
         </div>
+
+        <AdsHealthBanner siteId={siteId} />
 
         {/* Overview card — always visible */}
         {(
