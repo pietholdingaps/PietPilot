@@ -137,6 +137,23 @@ function OnboardingInner() {
     }
   }, [searchParams]);
 
+  // Coming from a sales preview ("Make it mine"): remember it through checkout and pre-fill the answers
+  useEffect(() => {
+    const claim = searchParams.get("claim");
+    try { if (claim) sessionStorage.setItem("pp_claim", claim); } catch {}
+    const token = claim || (searchParams.get("account") === "done" ? sessionStorage.getItem("pp_claim") : null);
+    if (!token) return;
+    fetch(`/api/preview/${encodeURIComponent(token)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((p) => {
+        if (!p) return;
+        setClaimToken(token);
+        setData((d) => ({ businessName: p.businessName, trade: p.trade, area: p.area, phone: p.phone, services: p.services.join("\n"), ...d }));
+        setServicesList((s) => (s.length ? s : p.services));
+      })
+      .catch(() => {});
+  }, [searchParams]);
+
   async function startCheckout() {
     setCheckoutError("");
     setCheckoutLoading(true);
@@ -174,6 +191,7 @@ function OnboardingInner() {
   const [googleReviewsUrl, setGoogleReviewsUrl] = useState("");
   const [domainInput, setDomainInput] = useState("");
   const [validationWarning, setValidationWarning] = useState("");
+  const [claimToken, setClaimToken] = useState<string | null>(null);
 
   async function handlePhotosUpload(files: FileList) {
     setPhotosUploading(true);
@@ -282,14 +300,14 @@ function OnboardingInner() {
       const res = await fetch("/api/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, projectPhotos, trustpilotUrl, googleReviewsUrl, domain: domainInput || null, template: id, accountName: account.name, accountEmail: account.email, accountPassword: account.password }),
+        body: JSON.stringify({ ...data, projectPhotos, trustpilotUrl, googleReviewsUrl, domain: domainInput || null, template: id, accountName: account.name, accountEmail: account.email, accountPassword: account.password, previewToken: claimToken }),
       });
       const json = await res.json();
       siteId = json?.id || null;
       setGeneratedSiteId(siteId);
       setGeneratedSlug(json?.slug || null);
       if (siteId) {
-        try { localStorage.setItem("pietpilot_site_id", siteId); } catch {}
+        try { localStorage.setItem("pietpilot_site_id", siteId); sessionStorage.removeItem("pp_claim"); } catch {}
       }
 
       // 2. Sign in so the session cookie is set — dashboard will read from auth

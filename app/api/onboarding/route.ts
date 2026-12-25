@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
-import { generateSlug } from "@/lib/generateSlug";
+import { generateSlug, RESERVED_SLUGS } from "@/lib/generateSlug";
+import { getPreview } from "@/lib/previews";
 
 export async function POST(req: NextRequest) {
   const supabase = createClient(
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest) {
       businessName, trade, area, phone, email, address, license, hours,
       yearsInBusiness, jobsCompleted,
       services, experience, about, whyChooseUs, template,
-      accountName, accountEmail, accountPassword, projectPhotos, trustpilotUrl, googleReviewsUrl, domain,
+      accountName, accountEmail, accountPassword, projectPhotos, trustpilotUrl, googleReviewsUrl, domain, previewToken,
     } = body;
 
     // Create Supabase Auth user so they can log in later
@@ -36,6 +37,15 @@ export async function POST(req: NextRequest) {
         const existing = users?.find(u => u.email === accountEmail);
         if (existing) userId = existing.id;
       }
+    }
+
+    // Two businesses can share a name, so make sure the web address is unique
+    let slug: string | null = businessName ? generateSlug(businessName) || null : null;
+    if (slug) {
+      const base = slug;
+      const { data: taken } = await supabase.from("onboarding_submissions").select("slug").like("slug", `${base}%`);
+      const used = new Set([...RESERVED_SLUGS, ...(taken || []).map((t) => t.slug as string)]);
+      for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`;
     }
 
     const { data: inserted, error: dbError } = await supabase.from("onboarding_submissions").insert({
@@ -59,7 +69,7 @@ export async function POST(req: NextRequest) {
       trustpilot_url: trustpilotUrl || null,
       google_reviews_url: googleReviewsUrl || null,
       custom_domain: domain || null,
-      slug: businessName ? generateSlug(businessName) : null,
+      slug,
       template: template || null,
       account_name: accountName || null,
       user_id: userId,
@@ -68,6 +78,15 @@ export async function POST(req: NextRequest) {
 
     if (dbError) {
       console.error("Supabase onboarding error:", dbError);
+    }
+
+    // Signed up from a sales preview: mark it as claimed
+    if (previewToken && inserted?.id) {
+      const preview = await getPreview(String(previewToken));
+      if (preview && !preview.claimed_at) {
+        await supabase.from("previews").update({ claimed_at: new Date().toISOString(), claimed_site_id: inserted.id }).eq("id", preview.id);
+        await supabase.from("prospects").update({ status: "trial" }).eq("id", preview.prospect_id);
+      }
     }
 
     // Auto-add domain to Vercel if provided
@@ -112,8 +131,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (accountEmail && inserted?.id) {
-      const siteSlug = businessName ? generateSlug(businessName) : null;
-      const siteUrl = siteSlug ? `https://pietpilot.com/${siteSlug}` : `https://pietpilot.com/site/${inserted.id}`;
+      const siteUrl = slug ? `https://pietpilot.com/${slug}` : `https://pietpilot.com/site/${inserted.id}`;
       const dashboardUrl = `https://pietpilot.com/dashboard?site=${inserted.id}`;
       await resend.emails.send({
         from: "PietPilot <noreply@pietpilot.com>",
@@ -163,7 +181,6 @@ export async function POST(req: NextRequest) {
       }).catch(() => {});
     }
 
-    const slug = businessName ? generateSlug(businessName) : null;
     return NextResponse.json({ ok: true, id: inserted?.id || null, slug });
   } catch (err) {
     console.error("Onboarding error:", err);

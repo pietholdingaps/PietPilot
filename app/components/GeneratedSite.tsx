@@ -112,7 +112,7 @@ export default function GeneratedSite({ data, basePath }: { data: SiteData; base
   }
 
   function renderStats() {
-    if (hidden.has("stats")) return null;
+    if (hidden.has("stats") || statsData.length === 0) return null;
     return (
       <section key="stats" className="py-8 px-6 border-b" style={{ borderColor: `${theme.text}0d`, background: theme.card }}>
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-center gap-x-12 gap-y-6">
@@ -140,13 +140,13 @@ export default function GeneratedSite({ data, basePath }: { data: SiteData; base
             <div className="text-xs font-bold uppercase tracking-[0.2em] mb-4" style={{ color: theme.accent }}>About us</div>
             <h2 className="text-3xl md:text-4xl font-extrabold mb-6 tracking-tight">The team behind {data.businessName}</h2>
             <p className="text-lg leading-relaxed mb-6" style={{ color: theme.muted }}>{copy.about}</p>
-            <div className="flex items-center gap-3 text-sm font-semibold" style={{ color: theme.text }}>
+            {guaranteeLine && <div className="flex items-center gap-3 text-sm font-semibold" style={{ color: theme.text }}>
               <div
                 className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0"
                 style={{ background: `${theme.accent}1a`, color: theme.accent, border: `1px solid ${theme.accent}40` }}
               >✓</div>
               {guaranteeLine}
-            </div>
+            </div>}
           </div>
         </div>
       </section>
@@ -355,6 +355,7 @@ export default function GeneratedSite({ data, basePath }: { data: SiteData; base
               borderColor={`${theme.text}14`}
               googleAdsCustomerId={data.googleAdsCustomerId}
               googleAdsConversionLabel={data.googleAdsConversionLabel}
+              isPreview={data.isPreview}
             />
           </div>
         </div>

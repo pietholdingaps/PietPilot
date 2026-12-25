@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
+import { RESERVED_SLUGS } from "@/lib/generateSlug";
 import { isSiteOffline } from "@/lib/siteStatus";
 import { Metadata } from "next";
 import { themes } from "@/app/components/GeneratedSite";
@@ -13,7 +14,7 @@ import ServicesDropdown from "@/app/components/ServicesDropdown";
 
 export const dynamic = "force-dynamic";
 
-const RESERVED = ["api", "dashboard", "onboarding", "site", "leads", "ads", "profile", "login", "contact", "sitemap", "robots"];
+const RESERVED = RESERVED_SLUGS;
 
 const TITLE_LOWER = new Set(["and","or","of","in","the","a","an","to","for","at","by","with","from","on","as","but","nor","so","yet"]);
 function toTitleCase(s: string) {

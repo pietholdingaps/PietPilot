@@ -50,4 +50,5 @@ export type SiteData = {
   googleReviewsUrl?: string;
   googleAdsCustomerId?: string;
   googleAdsConversionLabel?: string;
+  isPreview?: boolean; // sales draft: the contact form must not send anything
 };

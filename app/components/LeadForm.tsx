@@ -12,6 +12,7 @@ export default function LeadForm({
   borderColor,
   googleAdsCustomerId,
   googleAdsConversionLabel,
+  isPreview,
 }: {
   siteId: string;
   accent: string;
@@ -22,6 +23,7 @@ export default function LeadForm({
   borderColor: string;
   googleAdsCustomerId?: string;
   googleAdsConversionLabel?: string;
+  isPreview?: boolean;
 }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -34,6 +36,7 @@ export default function LeadForm({
     e.preventDefault();
     if (!name || !email || !message) return;
     // Honeypot: if filled, silently discard (bot detected)
+    if (isPreview) { setStatus("sent"); return; }
     if (honeypot) { setStatus("sent"); return; }
     setStatus("sending");
     try {
@@ -65,8 +68,8 @@ export default function LeadForm({
         className="rounded-2xl p-8 text-center"
         style={{ background: cardBg, border: `1px solid ${borderColor}` }}
       >
-        <p className="font-bold text-lg mb-1">Thanks — message sent! ✓</p>
-        <p className="text-sm" style={{ color: mutedColor }}>Check your inbox — we've sent you a confirmation. We'll be in touch soon.</p>
+        <p className="font-bold text-lg mb-1">{isPreview ? "This is only a draft, so nothing was sent." : "Thanks — message sent! ✓"}</p>
+        <p className="text-sm" style={{ color: mutedColor }}>{isPreview ? "On your live website, this message would go straight to you." : "Check your inbox — we've sent you a confirmation. We'll be in touch soon."}</p>
       </div>
     );
   }

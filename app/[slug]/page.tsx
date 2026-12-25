@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
+import { RESERVED_SLUGS } from "@/lib/generateSlug";
 import { isSiteOffline } from "@/lib/siteStatus";
 import { Metadata } from "next";
 import GeneratedSite from "@/app/components/GeneratedSite";
@@ -21,7 +22,7 @@ function stripDoubleLicense(obj: unknown): unknown {
 
 export const dynamic = "force-dynamic";
 
-const RESERVED = ["api", "dashboard", "onboarding", "site", "leads", "ads", "profile", "login", "contact", "sitemap", "robots"];
+const RESERVED = RESERVED_SLUGS;
 
 async function getSiteBySlug(slug: string) {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
